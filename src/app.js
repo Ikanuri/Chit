@@ -1,0 +1,792 @@
+'use strict';
+/* =========================================================================
+   Chit (chat mini yang portabel): chat peer-to-peer lewat WebRTC DataChannel, satu file, tanpa server.
+   Signaling dilakukan manual (salin-tempel kode). STUN publik hanya untuk
+   mengetahui alamat publik; pesan tidak pernah lewat server mana pun.
+   ======================================================================= */
+const $ = (s, r = document) => r.querySelector(s);
+const ICON = {
+  search: '<svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>',
+  'arrow-left': '<svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20z"/></svg>',
+  more: '<svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>',
+  close: '<svg viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>',
+  down: '<svg viewBox="0 0 24 24"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>',
+  copy: '<svg viewBox="0 0 24 24"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11z"/></svg>',
+  check: '<svg class="tick" viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>',
+  dcheck: '<svg class="tick" viewBox="0 0 24 24"><path d="M1.5 13.4 6 18l1.4-1.4-4.5-4.6zM22.6 5.6 21.2 4.2 11.5 14l-1.6-1.6L8.5 13.8 11.5 17zM17.8 5.6l-1.4-1.4-6.6 6.6 1.4 1.4z"/></svg>',
+  clock: '<svg class="tick" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm4.2 14.2L11 13V7h1.5v5.2l4.5 2.7z"/></svg>',
+  send: '<svg viewBox="0 0 24 24"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg>',
+  plus: '<svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 8v-2c0-2.7 5.3-4 8-4s8 1.3 8 4v2z"/></svg>',
+  moon: '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9c0-.5 0-.9-.1-1.4A5.5 5.5 0 0 1 13.4 3.1C12.9 3 12.5 3 12 3z"/></svg>',
+  'new-chat-filled': '<svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75z"/></svg>',
+  edit: '<svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75z"/></svg>',
+  info: '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2zm0-8h-2V7h2z"/></svg>',
+  link: '<svg viewBox="0 0 24 24"><path d="M3.9 12a3.1 3.1 0 0 1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7A3.1 3.1 0 0 1 3.9 12zM8 13h8v-2H8zm9-6h-4v1.9h4a3.1 3.1 0 0 1 0 6.2h-4V17h4a5 5 0 0 0 0-10z"/></svg>',
+  del: '<svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z"/></svg>',
+  phone: '<svg viewBox="0 0 24 24"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02z"/></svg>',
+  hangup: '<svg viewBox="0 0 24 24" style="transform:rotate(135deg)"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02z"/></svg>',
+  video: '<svg viewBox="0 0 24 24"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11z"/></svg>',
+  mic: '<svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/></svg>'
+};
+const GRADS = [['#ff885e','#ff516a'],['#ffcd6a','#ffa85c'],['#82b1ff','#665fff'],['#a0de7e','#54cb68'],['#53edd6','#28c9b7'],['#72d5fd','#2a9ef1'],['#e0a2f3','#d669ed']];
+
+/* ---------- Keadaan & penyimpanan ---------- */
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+let S;
+try { S = JSON.parse(localStorage.getItem('chit_v1') || localStorage.getItem('obrolan_v1')) } catch (_) {}
+S = S || { me: { name: '', pid: uid() + uid() }, chats: [], dark: matchMedia('(prefers-color-scheme: dark)').matches };
+const save = () => { try { localStorage.setItem('chit_v1', JSON.stringify(S)) } catch (_) {} };
+const conns = {};            // pid -> koneksi aktif
+let cur = null;              // pid chat yang sedang dibuka
+let filter = '';
+const typing = {};           // pid -> timeout
+
+const chatOf = pid => S.chats.find(c => c.pid === pid);
+const isOpen = pid => !!(conns[pid] && conns[pid].open);
+const grad = pid => GRADS[[...pid].reduce((a, c) => a + c.charCodeAt(0), 0) % GRADS.length];
+const initials = n => (n || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+const fmtTime = t => new Date(t).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }).replace('.', ':');
+function fmtDay(t) {
+  const d = new Date(t), n = new Date(), s = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((s(n) - s(d)) / 864e5);
+  if (diff === 0) return 'Hari ini'; if (diff === 1) return 'Kemarin';
+  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: d.getFullYear() === n.getFullYear() ? undefined : 'numeric' });
+}
+function fmtList(t) {
+  const d = new Date(t), n = new Date();
+  if (d.toDateString() === n.toDateString()) return fmtTime(t);
+  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+}
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in attrs || {}) {
+    if (k === 'class') e.className = attrs[k]; else if (k === 'html') e.innerHTML = attrs[k];
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), attrs[k]); else e.setAttribute(k, attrs[k]);
+  }
+  for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(c));
+  return e;
+}
+/* ---------- Tampilan ----------
+   Markup dan nama kelas di bagian ini mengikuti Telegram Web A (GPL-3.0-or-later); gayanya ada di upstream.css. */
+const icon = (name, cls) => el('i', { class: 'icon icon-' + name + (cls ? ' ' + cls : ''), html: ICON[name] || '' });
+const mkRipple = () => el('div', { class: 'ripple-container' });
+const isMobile = () => innerWidth <= 600;
+const REM = 16;
+const AV_SIZE = { 'size-small': 2.125 * REM, 'size-medium': 2.75 * REM, 'size-large': 3.375 * REM, 'size-giant': 5.625 * REM };
+function avatar(pid, name, cls = 'size-large') {
+  const col = grad(pid)[1];
+  return el('div', { class: 'Avatar no-photo ' + cls, style: `--_size:${AV_SIZE[cls] || 54}px;--color-user:${col}` },
+    el('div', { class: 'inner' }, el('span', { class: 'letters' }, initials(name))));
+}
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+
+/* Riak (RippleEffect.tsx): gelombang dari titik sentuh, 700 ms. */
+document.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  for (let n = e.target; n && n.nodeType === 1; n = n.parentElement) {
+    const rc = n.querySelector(':scope > .ripple-container');
+    if (!rc) continue;
+    const r = n.getBoundingClientRect(), size = n.offsetWidth / 2;
+    const w = el('div', { class: 'ripple-wave', style: `left:${e.clientX - r.x - size / 2}px;top:${e.clientY - r.y - size / 2}px;width:${size}px;height:${size}px;` });
+    rc.append(w); setTimeout(() => w.remove(), 700);
+    break;
+  }
+});
+
+/* ---------- Daftar chat (berkunci; urutan baru dianimasikan dengan FLIP) ---------- */
+const rowEls = new Map();   // pid -> elemen baris
+function tickEl(m) {
+  const read = m.st === 'read', two = m.st === 'delivered' || read;
+  return el('div', { class: 'MessageOutgoingStatus' + (read ? ' is-read' : '') }, icon(m.st === 'pending' ? 'clock' : two ? 'dcheck' : 'check'));
+}
+function chatBadge(c) {
+  const open = !!c.unread;
+  return el('div', { class: 'ChatBadge_transition' + (open ? ' open shown' : '') }, open ? el('div', { class: 'ChatBadge_badge ChatBadge_unread' }, c.unread) : null);
+}
+function rowContent(c) {
+  const last = c.msgs.at(-1), on = isOpen(c.pid), typ = !!typing[c.pid];
+  const preview = typ ? el('span', { class: 'typing-status' }, 'sedang mengetik…') : last ? (last.out ? 'Kamu: ' : '') + last.text.replace(/\s+/g, ' ') : 'Belum ada pesan';
+  return [
+    el('div', { class: 'status status-clickable' }, el('div', { class: 'avatar-wrapper' }, avatar(c.pid, c.name, 'size-large'),
+      el('div', { class: 'avatar-badge-wrapper' }, el('div', { class: 'avatar-online avatar-badge' + (on ? ' avatar-online-shown' : '') })))),
+    el('div', { class: 'info' },
+      el('div', { class: 'info-row' }, el('div', { class: 'title' }, el('h3', { class: 'fullName' }, c.name)), el('div', { class: 'separator' }),
+        last ? el('div', { class: 'LastMessageMeta' }, last.out ? tickEl(last) : null, el('span', { class: 'time' }, fmtList(last.ts))) : null),
+      el('div', { class: 'subtitle' }, el('div', { class: 'last-message', dir: 'auto' }, preview), chatBadge(c)))
+  ];
+}
+function makeRow(c) {
+  const btn = el('div', { class: 'ListItem-button', role: 'button', tabindex: 0, onclick: () => openChat(c.pid), onkeydown: e => { if (e.key === 'Enter') openChat(c.pid); } });
+  if (!isMobile()) btn.append(mkRipple());
+  btn.append(...rowContent(c));
+  return el('div', { class: 'ListItem Chat chat-item-clickable' + (isMobile() ? '' : ' has-ripple'), 'data-pid': c.pid }, btn);
+}
+function renderList() {
+  const box = $('#chatlist');
+  const list = S.chats.filter(c => c.name.toLowerCase().includes(filter.toLowerCase()))
+    .sort((a, b) => (b.msgs.at(-1)?.ts || b.created) - (a.msgs.at(-1)?.ts || a.created));
+  box.querySelector('.empty-list')?.remove();
+  const before = new Map([...rowEls].map(([k, e]) => [k, e.getBoundingClientRect().top]));
+  const keep = new Set(list.map(c => c.pid));
+  for (const [k, e] of rowEls) if (!keep.has(k)) { e.remove(); rowEls.delete(k); }
+  list.forEach((c, i) => {
+    let row = rowEls.get(c.pid);
+    if (!row) { row = makeRow(c); rowEls.set(c.pid, row); }
+    else { const b = row.firstChild, rc = b.querySelector(':scope > .ripple-container'); b.replaceChildren(...(rc ? [rc] : []), ...rowContent(c)); }
+    row.classList.toggle('selected', c.pid === cur);
+    if (box.children[i] !== row) box.insertBefore(row, box.children[i] || null);
+  });
+  if (!list.length) {
+    box.append(el('div', { class: 'empty-list', style: 'white-space:pre-line' }, S.chats.length ? 'Tidak ditemukan.' : 'Belum ada chat.\nKetuk tombol pensil untuk menyambungkan dengan seseorang.'));
+    return;
+  }
+  rowEls.forEach((e, k) => {            // FLIP: baris yang berpindah meluncur ke tempat barunya
+    if (!before.has(k)) return;
+    const dy = before.get(k) - e.getBoundingClientRect().top;
+    if (!dy) return;
+    e.style.transition = 'none'; e.style.transform = `translateY(${dy}px)`;
+    requestAnimationFrame(() => requestAnimationFrame(() => { e.style.transition = 'transform .2s ease-out'; e.style.transform = ''; }));
+  });
+}
+
+/* ---------- Header chat ---------- */
+function renderHeader() {
+  const c = chatOf(cur); if (!c) return;
+  const on = isOpen(cur), typ = !!typing[cur];
+  $('#callBtn').hidden = $('#vidBtn').hidden = !on;
+  const st = typ ? el('span', { class: 'status typing' }, 'sedang mengetik', el('span', { class: 'dots' }, el('i'), el('i'), el('i')))
+    : el('span', { class: 'status' }, el('span', { class: 'user-status' + (on ? ' online' : '') }, on ? 'online' : 'tidak tersambung'));
+  $('#mtitle').replaceChildren(avatar(c.pid, c.name, 'size-medium'),
+    el('div', { class: 'info' }, el('div', { class: 'title' }, el('h3', { class: 'fullName' }, c.name)), st));
+}
+
+/* ---------- Composer ---------- */
+function renderComposer() {
+  const c = chatOf(cur), box = $('#composer'), off = $('#offline'); if (!c) return;
+  const on = isOpen(cur);
+  box.hidden = !on; off.hidden = on;
+  if (!on) {
+    off.replaceChildren(el('div', { class: 'messaging-disabled-inner' }, el('span', {}, 'Tidak tersambung'),
+      el('button', { class: 'Button tiny primary has-ripple', type: 'button', onclick: () => openHandshake(cur) }, mkRipple(), 'Sambungkan ulang')));
+    return;
+  }
+  if ($('#inp')) return;                  // jangan hancurkan input saat sedang mengetik
+  const ta = el('textarea', { id: 'inp', class: 'form-control allow-selection', rows: 1, placeholder: ' ', enterkeyhint: 'send', 'aria-label': 'Pesan' });
+  const ph = el('span', { class: 'placeholder-text', 'aria-hidden': 'true' }, 'Pesan');
+  const send = el('button', { class: 'Button send main-button default secondary round click-allowed has-ripple', id: 'sendBtn', type: 'button', 'aria-label': 'Kirim', disabled: '' }, icon('send', 'icon-new-send'), mkRipple());
+  const grow = () => {
+    ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 160) + 'px';
+    const has = !!ta.value.trim(); send.disabled = !has; send.classList.toggle('ready', has); ph.hidden = !!ta.value;
+  };
+  let lastTyp = 0;
+  ta.addEventListener('input', () => { grow(); if (Date.now() - lastTyp > 2500) { lastTyp = Date.now(); sendRaw(cur, { t: 'typing' }); } });
+  ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !matchMedia('(pointer:coarse)').matches) { e.preventDefault(); go(); } });
+  const go = () => { const v = ta.value.trim(); if (!v) return; sendText(v); ta.value = ''; grow(); ta.focus(); };
+  send.addEventListener('click', go);
+  box.replaceChildren(el('div', { class: 'composer-wrapper' }, el('div', { class: 'message-input-wrapper' },
+    el('div', { id: 'message-input-text' }, el('div', { class: 'input-scroller' }, el('div', { class: 'input-scroller-content' }, ta, ph))))), send);
+}
+
+/* ---------- Daftar pesan (berkunci: hanya pesan baru yang dianimasikan) ---------- */
+const msgEls = new Map(), dayEls = new Map();
+let msgsFor = null;
+const APPENDIX = own => {
+  const path = own ? 'M6 17H0V0c.193 2.84.876 5.767 2.05 8.782.904 2.325 2.446 4.485 4.625 6.48A1 1 0 016 17z' : 'M3 17h6V0c-.193 2.84-.876 5.767-2.05 8.782-.904 2.325-2.446 4.485-4.625 6.48A1 1 0 003 17z';
+  return `<svg width="9" height="20" class="svg-appendix"><defs><filter x="-50%" y="-14.7%" width="200%" height="141.2%" filterUnits="objectBoundingBox" id="messageAppendix${own ? 'O' : 'I'}"><feOffset dy="1" in="SourceAlpha" result="so"/><feGaussianBlur stdDeviation="1" in="so" result="sb"/><feColorMatrix values="0 0 0 0 0.0621962482 0 0 0 0 0.138574144 0 0 0 0 0.185037364 0 0 0 0.15 0" in="sb"/></filter></defs><g class="appendix-parts" fill="none" fill-rule="evenodd"><path d="${path}" fill="#000" filter="url(#messageAppendix${own ? 'O' : 'I'})"/><path d="${path}" fill="${own ? '#E1FFC7' : '#FFF'}" class="corner"/></g></svg>`;
+};
+function msgEl(m) {
+  const own = m.out;
+  const meta = el('span', { class: 'MessageMeta', dir: 'ltr' }, el('span', { class: 'message-time' }, fmtTime(m.ts)), own ? tickEl(m) : null);
+  const inner = el('div', { class: 'content-inner' }, el('div', { class: 'text-content clearfix with-meta' + (own ? ' with-outgoing-icon' : ''), dir: 'auto' }, m.text, meta));
+  const content = el('div', { class: 'message-content text has-shadow has-solid-background' }, inner);
+  const row = el('div', { class: 'Message message-list-item allow-selection' + (own ? ' own' : ''), id: 'message-' + m.id, 'data-message-id': m.id },
+    el('div', { class: 'message-content-wrapper can-select-text' }, content));
+  row.addEventListener('contextmenu', e => { e.preventDefault(); msgMenu(m, row, e); });
+  let pressT; row.addEventListener('touchstart', e => { pressT = setTimeout(() => msgMenu(m, row, e.touches[0]), 520); }, { passive: true });
+  for (const ev of ['touchend', 'touchmove', 'touchcancel']) row.addEventListener(ev, () => clearTimeout(pressT), { passive: true });
+  return row;
+}
+function patchMsg(row, m, first, last) {
+  row.classList.toggle('first-in-group', first); row.classList.toggle('last-in-group', last); row.classList.toggle('last-in-list', false);
+  const content = row.querySelector('.message-content'), has = !!content.querySelector('.svg-appendix');
+  if (last !== has) { if (last) content.insertAdjacentHTML('beforeend', APPENDIX(m.out)); else content.querySelector('.svg-appendix').remove(); }
+  content.classList.toggle('has-appendix', last);
+  const meta = content.querySelector('.MessageMeta'), old = meta.querySelector('.MessageOutgoingStatus');
+  if (m.out) { const t = tickEl(m); if (!old) meta.append(t); else if (old.className !== t.className || old.innerHTML !== t.innerHTML) old.replaceWith(t); }
+}
+function renderMsgs(stick = true) {
+  const c = chatOf(cur), sc = $('#msgs'), wrap = $('#wrap'); if (!c) return;
+  const fresh = msgsFor !== cur;
+  if (fresh) { wrap.textContent = ''; msgEls.clear(); dayEls.clear(); msgsFor = cur; }
+  const near = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 140;
+  const ids = new Set(c.msgs.map(m => m.id));
+  for (const [id, e] of msgEls) if (!ids.has(id)) { e.remove(); msgEls.delete(id); }
+  const days = [];
+  c.msgs.forEach((m, i) => { const d = fmtDay(m.ts); const g = days.at(-1); if (g && g.d === d) g.items.push(i); else days.push({ d, items: [i] }); });
+  for (const [d, e] of dayEls) if (!days.some(x => x.d === d)) { e.remove(); dayEls.delete(d); }
+  let added = false;
+  days.forEach((g, gi) => {
+    let grp = dayEls.get(g.d);
+    if (!grp) { grp = el('div', { class: 'message-date-group' }, el('div', { class: 'sticky-date' }, el('span', { class: 'sticky-date-text' }, g.d))); dayEls.set(g.d, grp); }
+    if (wrap.children[gi] !== grp) wrap.insertBefore(grp, wrap.children[gi] || null);
+    g.items.forEach((idx, k) => {
+      const m = c.msgs[idx], p = c.msgs[idx - 1], n = c.msgs[idx + 1];
+      const first = !p || p.out !== m.out || fmtDay(p.ts) !== g.d, last = !n || n.out !== m.out || fmtDay(n.ts) !== g.d;
+      let row = msgEls.get(m.id);
+      if (!row) {
+        row = msgEl(m); msgEls.set(m.id, row);
+        if (fresh) row.classList.add('open', 'shown');
+        else { row.classList.add('is-just-added', 'just-mounted'); added = true; requestAnimationFrame(() => requestAnimationFrame(() => row.classList.add('open', 'shown'))); }
+      }
+      patchMsg(row, m, first, last);
+      if (grp.children[k + 1] !== row) grp.insertBefore(row, grp.children[k + 1] || null);
+    });
+  });
+  wrap.querySelectorAll('.last-in-list').forEach(e => e.classList.remove('last-in-list'));
+  wrap.querySelector('.message-date-group:last-child > .Message:last-child')?.classList.add('last-in-list');
+  if (stick || near) { sc.style.scrollBehavior = fresh ? 'auto' : 'smooth'; sc.scrollTop = sc.scrollHeight; if (fresh) sc.style.scrollBehavior = ''; }
+  else if (added) { downUnread++; }
+  updateDown();
+}
+
+/* Tombol gulir ke bawah dengan penghitung pesan baru */
+let downUnread = 0;
+function updateDown() {
+  const sc = $('#msgs'), far = sc.scrollHeight - sc.scrollTop - sc.clientHeight > 220;
+  if (!far) downUnread = 0;
+  $('#fabDown').classList.toggle('revealed', far);
+  const b = $('#downBadge'); b.hidden = !downUnread; b.textContent = downUnread;
+}
+
+function setLeftOpen(open) {
+  const m = $('#Main');
+  if (m.classList.contains('left-column-open') === open) return;
+  m.classList.add('left-column-animating'); m.classList.toggle('left-column-open', open);
+  clearTimeout(setLeftOpen.t); setLeftOpen.t = setTimeout(() => m.classList.remove('left-column-animating'), 450);
+}
+function render() {
+  renderList();
+  const has = cur && chatOf(cur);
+  $('#chatview').hidden = !has;
+  $('#empty').hidden = !!has;
+  setLeftOpen(!has);
+  if (has) { renderHeader(); renderComposer(); }
+}
+function openChat(pid) {
+  const switching = cur !== pid;
+  cur = pid; const c = chatOf(pid); c.unread = 0; downUnread = 0;
+  if (switching) { $('#composer').replaceChildren(); msgsFor = null; }
+  render(); renderMsgs(true); markRead(pid); save();
+  if (!matchMedia('(pointer:coarse)').matches) $('#inp')?.focus();
+}
+function closeChat() { cur = null; msgsFor = null; render(); }
+function markRead(pid) {
+  const c = chatOf(pid); if (!c) return;
+  const ids = c.msgs.filter(m => !m.out && !m.seen).map(m => { m.seen = true; return m.id; });
+  if (ids.length) sendRaw(pid, { t: 'ack', ids, read: true });
+}
+
+/* Menu konteks pesan: salin / hapus (lokal) */
+function msgMenu(m, row, ev) {
+  row.classList.add('has-menu-open');
+  openMenu(null, [
+    { icon: 'copy', label: 'Salin teks', fn: async () => { try { await navigator.clipboard.writeText(m.text); toast('Tersalin'); } catch (_) { toast('Gagal menyalin'); } } },
+    { icon: 'del', label: 'Hapus di sini', danger: true, fn: () => { const c = chatOf(cur); if (!c) return; row.classList.remove('open'); setTimeout(() => { c.msgs = c.msgs.filter(x => x !== m); save(); renderMsgs(false); renderList(); }, 200); } },
+  ], false, { x: ev.clientX, y: ev.clientY }, () => row.classList.remove('has-menu-open'));
+}
+
+/* ---------- Kirim / terima ---------- */
+function sendRaw(pid, obj) { const c = conns[pid]; if (c && c.open && c.dc.readyState === 'open') { try { c.dc.send(JSON.stringify(obj)); return true } catch (_) {} } return false; }
+function sendText(text) {
+  const c = chatOf(cur); if (!c) return;
+  const m = { id: uid(), out: true, text, ts: Date.now(), st: 'pending' };
+  if (sendRaw(cur, { t: 'msg', id: m.id, text, ts: m.ts })) m.st = 'sent'; else { toast('Tidak tersambung'); return; }
+  c.msgs.push(m); save(); renderList(); renderMsgs(true);
+}
+function onData(conn, d) {
+  if (d.t === 'hello') {
+    const pid = String(d.pid || '').slice(0, 64), name = String(d.name || 'Tanpa nama').slice(0, 40);
+    if (!pid || pid === S.me.pid) { conn.pc.close(); return; }
+    conn.pid = pid; conns[pid] = conn; conn.polite = S.me.pid > pid;   // yang sopan mengalah saat dua offer bertabrakan
+    let c = chatOf(pid);
+    if (!c) { c = { pid, name, msgs: [], unread: 0, created: Date.now() }; S.chats.push(c); } else c.name = name;
+    save();
+    if (hs && hs.conn === conn) { closeModal(); }
+    toast(name + ' tersambung');
+    openChat(pid);
+    return;
+  }
+  const pid = conn.pid; if (!pid) return; const c = chatOf(pid); if (!c) return;
+  if (d.t === 'sdp') { onSdp(conn, d.d); return; }
+  if (CALL_MSG.has(d.t)) { onCallMsg(pid, d); return; }
+  if (d.t === 'msg') {
+    const m = { id: String(d.id), out: false, text: String(d.text).slice(0, 4000), ts: Date.now(), seen: false };
+    c.msgs.push(m); clearTimeout(typing[pid]); delete typing[pid];
+    if (cur === pid && !document.hidden) { m.seen = true; sendRaw(pid, { t: 'ack', ids: [m.id], read: true }); renderMsgs(false); renderHeader(); }
+    else { c.unread = (c.unread || 0) + 1; sendRaw(pid, { t: 'ack', ids: [m.id], read: false }); if (document.hidden) document.title = '● Chit'; }
+    save(); renderList();
+  } else if (d.t === 'ack') {
+    let ch = false;
+    for (const m of c.msgs) if (m.out && (d.ids || []).includes(m.id)) { const nx = d.read ? 'read' : 'delivered'; if (m.st !== 'read') { m.st = nx; ch = true; } }
+    if (ch) { save(); renderList(); if (cur === pid) renderMsgs(false); }
+  } else if (d.t === 'typing') {
+    clearTimeout(typing[pid]); typing[pid] = setTimeout(() => { delete typing[pid]; renderList(); if (cur === pid) renderHeader(); }, 3000);
+    renderList(); if (cur === pid) renderHeader();
+  }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { document.title = 'Chit'; if (cur) { markRead(cur); const c = chatOf(cur); if (c) { c.unread = 0; save(); renderList(); } } } });
+
+/* ---------- Panggilan suara/video ---------- */
+let call = null;   // { pid, video, state: 'calling' | 'incoming' | 'active', stream, t0, timer, timeout }
+const CALL_MSG = new Set(['call', 'accept', 'reject', 'busy', 'hangup']);
+let incomingEl = null;
+async function onSdp(c, d) {
+  const pc = c.pc, collision = d.type === 'offer' && (c.making || pc.signalingState !== 'stable');
+  if (!c.polite && collision) return;                    // pihak tidak sopan mengabaikan offer yang bertabrakan
+  try { await pc.setRemoteDescription(d); if (d.type === 'offer') { await pc.setLocalDescription(); sendRaw(c.pid, { t: 'sdp', d: pc.localDescription.toJSON() }); } }
+  catch (e) { console.warn('sdp', e); }
+}
+async function getMedia(video) {
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('Mikrofon/kamera tidak tersedia di mode ini. Buka file lewat file:/// atau HTTPS.');
+  try { return await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: video ? { facingMode: 'user', width: { ideal: 640 } } : false }); }
+  catch (e) { throw new Error(e.name === 'NotAllowedError' ? 'Izin mikrofon/kamera ditolak' : 'Mikrofon/kamera tidak bisa dibuka'); }
+}
+const mmss = ms => { const t = Math.floor(ms / 1000); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+function callUI() {
+  const box = $('#call');
+  if (!call || call.state === 'incoming') { box.hidden = true; return; }
+  const c = chatOf(call.pid);
+  box.hidden = false; box.classList.toggle('audio', !call.video);
+  $('#cname').textContent = c?.name || '';
+  $('#cstat').textContent = call.state === 'calling' ? 'Memanggil…' : mmss(Date.now() - call.t0);
+  $('#cav').replaceChildren(avatar(call.pid, c?.name || ''));
+  if ($('#lv').srcObject !== call.stream) $('#lv').srcObject = call.stream;
+  $('#cCam').hidden = !call.video;
+}
+function attachMedia() {
+  const conn = conns[call.pid]; if (!conn) return;
+  call.stream.getTracks().forEach(t => conn.pc.addTrack(t, call.stream));
+  call.t0 = Date.now(); call.timer = setInterval(callUI, 1000); callUI();
+}
+async function startCall(video) {
+  if (call) return toast('Sedang dalam panggilan');
+  const pid = cur; if (!pid || !isOpen(pid)) return toast('Tidak tersambung');
+  const c = call = { pid, video, state: 'calling', stream: null };   // dipasang sebelum minta izin agar panggilan masuk bersamaan terdeteksi
+  try { c.stream = await getMedia(video); } catch (e) { if (call === c) call = null; return toast(e.message); }
+  if (call !== c || !isOpen(pid)) { c.stream.getTracks().forEach(t => t.stop()); if (call === c) call = null; return; }
+  if (c.mutual) { c.state = 'active'; sendRaw(pid, { t: 'accept' }); attachMedia(); return; }   // lawan bicara menelepon duluan
+  sendRaw(pid, { t: 'call', video }); callUI();
+  c.timeout = setTimeout(() => { if (call === c && c.state === 'calling') { sendRaw(pid, { t: 'hangup' }); endCall('Tidak dijawab'); } }, 45000);
+}
+function showIncoming() {
+  const c = chatOf(call.pid);
+  incomingEl = mountDialog([el('h2', {}, c?.name || 'Panggilan masuk'),
+    el('div', { style: 'display:flex;justify-content:center;margin:.25rem 0 .75rem' }, avatar(call.pid, c?.name || '', 'size-giant')),
+    el('p', { style: 'text-align:center' }, call.video ? 'Panggilan video masuk…' : 'Panggilan suara masuk…'),
+    el('div', { class: 'dialog-buttons' },
+      el('button', { class: 'Button smaller primary', type: 'button', onclick: acceptCall }, 'Terima'),
+      el('button', { class: 'Button smaller danger', type: 'button', onclick: () => { sendRaw(call.pid, { t: 'reject' }); endCall(); } }, 'Tolak'))], 'confirm');
+  navigator.vibrate?.([300, 200, 300]);
+}
+async function acceptCall() {
+  const c = call; if (!c || c.state !== 'incoming') return;
+  let stream; try { stream = await getMedia(c.video); } catch (e) { toast(e.message); sendRaw(c.pid, { t: 'reject' }); return endCall(); }
+  if (call !== c) { stream.getTracks().forEach(t => t.stop()); return; }
+  closeDialog(incomingEl); incomingEl = null;
+  c.stream = stream; c.state = 'active'; sendRaw(c.pid, { t: 'accept' }); attachMedia();
+}
+function onCallMsg(pid, d) {
+  if (d.t === 'call') {
+    if (call && call.pid === pid && call.state === 'calling') {     // saling menelepon bersamaan: langsung tersambung
+      clearTimeout(call.timeout);
+      if (call.stream) { call.state = 'active'; sendRaw(pid, { t: 'accept' }); attachMedia(); } else call.mutual = true;
+      return;
+    }
+    if (call) { sendRaw(pid, { t: 'busy' }); return; }
+    call = { pid, video: !!d.video, state: 'incoming' }; showIncoming(); return;
+  }
+  if (!call || call.pid !== pid) return;
+  const name = chatOf(pid)?.name || 'Lawan bicara';
+  if (d.t === 'accept' && call.state === 'calling') { clearTimeout(call.timeout); call.state = 'active'; attachMedia(); }
+  else if (d.t === 'reject') endCall(name + ' menolak panggilan');
+  else if (d.t === 'busy') endCall(name + ' sedang dalam panggilan lain');
+  else if (d.t === 'hangup') endCall('Panggilan berakhir');
+}
+function endCall(msg) {
+  const c = call; if (!c) return; call = null;
+  clearInterval(c.timer); clearTimeout(c.timeout); closeDialog(incomingEl); incomingEl = null;
+  c.stream?.getTracks().forEach(t => t.stop());
+  const conn = conns[c.pid];
+  if (conn) { try { conn.pc.getSenders().forEach(s => { if (s.track) conn.pc.removeTrack(s); }); } catch (_) {} conn.remote = new MediaStream(); }
+  $('#rv').srcObject = null; $('#lv').srcObject = null; $('#call').hidden = true;
+  $('#cMic').classList.remove('off'); $('#cCam').classList.remove('off');
+  if (msg) toast(msg);
+}
+
+/* ---------- WebRTC & signaling manual ---------- */
+// Tanpa internet (mode offline di jaringan lokal) STUN dilewati supaya kode langsung jadi.
+const rtcCfg = () => ({ iceServers: navigator.onLine ? [{ urls: 'stun:stun.l.google.com:19302' }] : [] });
+let hs = null;               // handshake yang sedang berlangsung
+function newConn() {
+  const pc = new RTCPeerConnection(rtcCfg()), c = { pc, dc: null, pid: null, open: false };
+  pc.addEventListener('connectionstatechange', () => { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') dropConn(c); });
+  c.remote = new MediaStream();
+  pc.addEventListener('track', e => { if (!c.remote.getTracks().includes(e.track)) c.remote.addTrack(e.track); const rv = $('#rv'); if (rv.srcObject !== c.remote) rv.srcObject = c.remote; rv.play().catch(() => {}); });
+  // Negosiasi ulang (menambah/menghapus audio-video) dikirim lewat DataChannel yang sudah terbuka.
+  pc.addEventListener('negotiationneeded', async () => {
+    if (!c.open || !c.pid) return;                 // negosiasi awal dilakukan manual lewat kode
+    try { c.making = true; await pc.setLocalDescription(); sendRaw(c.pid, { t: 'sdp', d: pc.localDescription.toJSON() }); }
+    catch (e) { console.warn('negosiasi', e); } finally { c.making = false; }
+  });
+  return c;
+}
+function wireDC(c, dc) {
+  c.dc = dc;
+  dc.onopen = () => { c.open = true; clearTimeout(c.timer); dc.send(JSON.stringify({ t: 'hello', pid: S.me.pid, name: S.me.name })); render(); };
+  dc.onclose = () => dropConn(c);
+  dc.onmessage = e => { try { onData(c, JSON.parse(e.data)); } catch (_) {} };
+}
+function dropConn(c) {
+  const was = c.open; c.open = false;
+  if (call && call.pid === c.pid) endCall('Koneksi terputus');
+  if (c.pid && conns[c.pid] === c) { delete conns[c.pid]; if (was) toast((chatOf(c.pid)?.name || 'Lawan bicara') + ' terputus'); }
+  render();
+}
+/* Status koneksi yang ramah dibaca + deteksi gagal menembus jaringan (NAT/CGNAT). */
+const ICE_TEXT = { new: 'Menunggu pihak lain…', checking: 'Memeriksa jalur jaringan…', connected: 'Jalur jaringan terbuka, menyiapkan chat…', completed: 'Jalur jaringan terbuka, menyiapkan chat…', disconnected: 'Koneksi terputus sementara…', failed: 'Gagal menembus jaringan', closed: 'Koneksi ditutup' };
+const FAIL_HELP = 'Tidak bisa tersambung langsung. Penyebab paling umum: salah satu perangkat memakai data seluler (CGNAT) atau jaringan kantor/kampus. Coba kedua perangkat di Wi-Fi yang sama, lalu ulangi dari awal.';
+function watchConn(c, say, onFail, waitText, passive) {
+  const pc = c.pc;
+  const upd = () => {
+    if (c.open) return;
+    const s = pc.iceConnectionState;
+    if (s === 'failed') { say(FAIL_HELP, 'err'); onFail(); return; }
+    // Sisi penerima hanya menunggu teman menempelkan balasan, jadi status ICE awalnya tidak berarti apa-apa baginya.
+    say(waitText && (passive || s === 'new') ? waitText : ICE_TEXT[s] || s, !passive && (s === 'connected' || s === 'completed') ? 'ok' : '');
+    // Penghitung waktu baru jalan setelah pemeriksaan dimulai, bukan saat menunggu teman menempel kode.
+    if (s === 'checking' && !c.timer) c.timer = setTimeout(() => { if (!c.open && overlay) { say('Belum tersambung setelah 20 detik. ' + FAIL_HELP, 'err'); onFail(); } }, 20000);
+  };
+  pc.addEventListener('iceconnectionstatechange', upd); upd();
+}
+const friendly = e => /wrong state/i.test(e.message) ? 'Kode balasan ini sudah pernah dipakai. Tekan "Mulai ulang" untuk membuat undangan baru.'
+  : /parse|SessionDescription|Invalid|fingerprint/i.test(e.message) ? 'Kode tidak cocok. Pastikan kode berasal dari undangan yang sama dan disalin utuh.' : e.message;
+const gathered = pc => new Promise(res => {
+  if (pc.iceGatheringState === 'complete') return res();
+  const done = () => { pc.removeEventListener('icegatheringstatechange', ck); res(); };
+  const ck = () => pc.iceGatheringState === 'complete' && done();
+  pc.addEventListener('icegatheringstatechange', ck); setTimeout(done, 5000);
+});
+const b64 = u8 => { let s = ''; u8.forEach(b => s += String.fromCharCode(b)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+/* ---------- Kode pairing ringkas (CHT2) ----------
+   SDP mentah ±560 karakter, padahal lawan bicara hanya butuh: kredensial ICE, sidik jari DTLS,
+   dan daftar alamat kandidat. Semuanya dikemas biner lalu base64url; sisanya disusun ulang dari kerangka. */
+const CAND_TYPES = ['host', 'srflx', 'relay', 'prflx'];
+function ip6bytes(a) {
+  const [h, t] = a.split('%')[0].split('::');
+  const hp = h ? h.split(':') : [], tp = t ? t.split(':') : [];
+  const parts = [...hp, ...Array(a.includes('::') ? 8 - hp.length - tp.length : 0).fill('0'), ...tp], out = [];
+  parts.forEach(x => { const v = parseInt(x || '0', 16); out.push(v >> 8, v & 255); });
+  return out;
+}
+const ip6str = b => { const w = []; for (let i = 0; i < 16; i += 2) w.push(((b[i] << 8) | b[i + 1]).toString(16)); return w.join(':'); };
+function pack(desc) {
+  const sdp = desc.sdp, g = re => (re.exec(sdp) || [])[1];
+  const ufrag = g(/a=ice-ufrag:(\S+)/), pwd = g(/a=ice-pwd:(\S+)/), fp = g(/a=fingerprint:sha-256 (\S+)/), setup = g(/a=setup:(\S+)/);
+  if (!ufrag || !pwd || !fp) throw new Error('SDP tidak lengkap');
+  const enc = new TextEncoder(), u = enc.encode(ufrag), pw = enc.encode(pwd);
+  const out = [1, (desc.type === 'answer' ? 1 : 0) | (setup === 'active' ? 2 : setup === 'passive' ? 4 : 0), u.length, ...u, pw.length, ...pw, ...fp.split(':').map(x => parseInt(x, 16))];
+  const body = []; let n = 0;
+  for (const m of sdp.matchAll(/a=candidate:\S+ 1 udp \d+ (\S+) (\d+) typ (\w+)/g)) {
+    if (n >= 6 || /^fe80/i.test(m[1])) continue;
+    const typ = Math.max(0, CAND_TYPES.indexOf(m[3])), port = +m[2]; let kind, bytes;
+    if (/^\d+\.\d+\.\d+\.\d+$/.test(m[1])) { kind = 0; bytes = m[1].split('.').map(Number); }
+    else if (/^[0-9a-f-]{36}\.local$/i.test(m[1])) { kind = 2; bytes = m[1].slice(0, 36).replace(/-/g, '').match(/../g).map(x => parseInt(x, 16)); }  // nama mDNS dari browser
+    else if (m[1].includes(':')) { kind = 1; bytes = ip6bytes(m[1]); }
+    else continue;
+    body.push(kind | (typ << 2), ...bytes, port >> 8, port & 255); n++;
+  }
+  return 'CHT2.' + b64(new Uint8Array([...out, n, ...body]));
+}
+function unpack(u8) {
+  let i = 0; if (u8[i++] !== 1) throw new Error('Versi kode tidak dikenal');
+  const fl = u8[i++], type = fl & 1 ? 'answer' : 'offer', setup = fl & 2 ? 'active' : fl & 4 ? 'passive' : 'actpass', dec = new TextDecoder();
+  let n = u8[i++]; const ufrag = dec.decode(u8.slice(i, i + n)); i += n;
+  n = u8[i++]; const pwd = dec.decode(u8.slice(i, i + n)); i += n;
+  const fp = [...u8.slice(i, i + 32)].map(b => b.toString(16).toUpperCase().padStart(2, '0')).join(':'); i += 32;
+  const cnt = u8[i++], pref = { host: 126, srflx: 100, prflx: 110, relay: 0 }, lines = [];
+  for (let k = 0; k < cnt; k++) {
+    const h = u8[i++], kind = h & 3, typ = CAND_TYPES[(h >> 2) & 3]; let addr;
+    if (kind === 0) { addr = [...u8.slice(i, i + 4)].join('.'); i += 4; }
+    else if (kind === 1) { addr = ip6str(u8.slice(i, i + 16)); i += 16; }
+    else { const x = [...u8.slice(i, i + 16)].map(b => b.toString(16).padStart(2, '0')).join(''); addr = `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}.local`; i += 16; }
+    const port = (u8[i] << 8) | u8[i + 1]; i += 2;
+    const prio = ((pref[typ] << 24) | ((65535 - k) << 8) | 255) >>> 0;
+    lines.push(`a=candidate:${k + 1} 1 udp ${prio} ${addr} ${port} typ ${typ}${typ === 'host' ? '' : ' raddr 0.0.0.0 rport 0'}`);
+  }
+  if (i > u8.length) throw new Error('Kode terpotong');
+  const sdp = ['v=0', 'o=- ' + Math.floor(Math.random() * 1e15) + ' 2 IN IP4 127.0.0.1', 's=-', 't=0 0', 'a=group:BUNDLE 0', 'a=extmap-allow-mixed', 'a=msid-semantic: WMS',
+    'm=application 9 UDP/DTLS/SCTP webrtc-datachannel', 'c=IN IP4 0.0.0.0', ...lines, 'a=ice-ufrag:' + ufrag, 'a=ice-pwd:' + pwd, 'a=fingerprint:sha-256 ' + fp,
+    'a=setup:' + setup, 'a=mid:0', 'a=sctp-port:5000', 'a=max-message-size:262144', ''].join('\r\n');
+  return { type, sdp };
+}
+async function encode(desc) { return pack(desc); }
+async function decode(code) {
+  code = code.replace(/\s+/g, '');
+  let m = /^(?:CHT|OBR)2\.([\w-]+)$/.exec(code); if (m) return unpack(unb64(m[1]));
+  m = /^OBR1([ZP])\.(.+)$/.exec(code); if (!m) throw new Error('Kode tidak valid');   // format lama tetap bisa dibaca
+  let u8 = unb64(m[2]);
+  if (m[1] === 'Z') u8 = new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  return JSON.parse(new TextDecoder().decode(u8));
+}
+async function makeOffer() {
+  const c = newConn(); wireDC(c, c.pc.createDataChannel('chat'));
+  await c.pc.setLocalDescription(await c.pc.createOffer()); await gathered(c.pc);
+  hs = { conn: c }; return encode(c.pc.localDescription);
+}
+async function makeAnswer(code) {
+  const offer = await decode(code); if (offer.type !== 'offer') throw new Error('Ini bukan kode undangan');
+  const c = newConn(); c.pc.addEventListener('datachannel', e => wireDC(c, e.channel));
+  await c.pc.setRemoteDescription(offer);
+  await c.pc.setLocalDescription(await c.pc.createAnswer()); await gathered(c.pc);
+  hs = { conn: c }; return encode(c.pc.localDescription);
+}
+async function applyAnswer(code) {
+  const ans = await decode(code); if (ans.type !== 'answer') throw new Error('Ini bukan kode balasan');
+  await hs.conn.pc.setRemoteDescription(ans);
+}
+
+/* ---------- QR: buat dan pindai (semuanya di perangkat, tanpa internet) ---------- */
+function qrCanvas(text) {
+  const q = qrcode(0, 'M'); q.addData(text, 'Byte'); q.make();
+  const n = q.getModuleCount(), sc = 6, qz = 4, size = (n + qz * 2) * sc, c = document.createElement('canvas');
+  c.width = c.height = size; c.className = 'qr';
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, size, size); x.fillStyle = '#000';
+  for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect((k + qz) * sc, (r + qz) * sc, sc, sc);
+  return c;
+}
+async function scanQR() {
+  if (!navigator.mediaDevices?.getUserMedia) { toast('Kamera tidak tersedia di mode ini. Buka lewat file:/// atau HTTPS.'); return null; }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } } }); }
+  catch (e) { toast(e.name === 'NotAllowedError' ? 'Izin kamera ditolak' : 'Kamera tidak bisa dibuka'); return null; }
+  return new Promise(resolve => {
+    const v = el('video', { playsinline: '', autoplay: '' }); v.muted = true; v.srcObject = stream;
+    const box = el('div', { class: 'scan' }, v, el('div', { class: 'frame' }), el('div', { class: 'cap' }, 'Arahkan kamera ke QR temanmu'), el('button', { class: 'Button smaller translucent', onclick: () => end(null) }, 'Batal'));
+    document.body.append(box);
+    const det = window.BarcodeDetector ? new BarcodeDetector({ formats: ['qr_code'] }) : null;   // bawaan browser bila ada
+    const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+    let done = false, timer;
+    const end = t => { if (done) return; done = true; clearTimeout(timer); stream.getTracks().forEach(k => k.stop()); box.remove(); resolve(t); };
+    const tick = async () => {
+      if (done) return;
+      if (v.videoWidth) {
+        let text;
+        if (det) { try { text = (await det.detect(v))[0]?.rawValue; } catch (_) {} }
+        if (!text) {                                                                           // cadangan: jsQR yang tertanam
+          const k = Math.min(1, 640 / v.videoWidth); cv.width = Math.round(v.videoWidth * k); cv.height = Math.round(v.videoHeight * k);
+          cx.drawImage(v, 0, 0, cv.width, cv.height);
+          try { text = jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height)?.data; } catch (_) {}
+        }
+        if (text && /^(CHT|OBR)/.test(text.trim())) return end(text.trim());
+      }
+      timer = setTimeout(tick, 150);
+    };
+    v.play().catch(() => {}); tick();
+  });
+}
+
+/* ---------- Modal (struktur dan animasi Modal.tsx: masuk dari atas, keluar ke bawah, 200 ms) ---------- */
+let overlay = null;
+function mountDialog(kids, cls = '') {
+  let header = null;
+  if (kids[0] && kids[0].tagName === 'H2') header = el('div', { class: 'modal-header' }, el('div', { class: 'modal-title' }, kids.shift().textContent));
+  const dialog = el('div', { class: 'modal-dialog' }, header, el('div', { class: 'modal-content custom-scroll' }, kids));
+  const m = el('div', { class: 'Modal opacity-transition fast not-open ' + cls, role: 'dialog', 'aria-modal': 'true' },
+    el('div', { class: 'modal-container' }, el('div', { class: 'modal-backdrop', onmousedown: () => m.dispatchEvent(new CustomEvent('dismiss')) }), dialog));
+  $('#portal').append(m);
+  requestAnimationFrame(() => requestAnimationFrame(() => { m.classList.remove('not-open'); m.classList.add('open', 'shown'); }));
+  return m;
+}
+function closeDialog(m) {
+  if (!m) return;
+  m.classList.remove('open'); m.classList.add('closing', 'not-open');
+  setTimeout(() => m.remove(), 220);
+}
+function closeModal() {
+  if (!overlay) return;
+  const m = overlay; overlay = null; hs = null; closeDialog(m);
+}
+function modal(...kids) {
+  if (overlay) { overlay.remove(); overlay = null; }
+  hs = null;
+  overlay = mountDialog(kids);
+  overlay.addEventListener('dismiss', closeModal);
+  return overlay;
+}
+function copyBtn(getText) {
+  return el('button', { class: 'Button smaller translucent', type: 'button', onclick: async e => { try { await navigator.clipboard.writeText(getText()); } catch (_) { const t = $('textarea.out', overlay); t.select(); document.execCommand('copy'); } e.target.textContent = 'Tersalin ✓'; setTimeout(() => e.target.textContent = 'Salin', 1500); } }, 'Salin');
+}
+function openHandshake(reconnectPid) {
+  let mode = 'create';
+  const body = el('div'), segC = el('button', { class: 'on' }, 'Buat undangan'), segA = el('button', {}, 'Terima undangan');
+  const status = el('div', { class: 'hs-status' });
+  const say = (t, c = '') => { status.className = 'hs-status ' + c; status.textContent = t; };
+  const restart = el('button', { class: 'Button smaller translucent', hidden: '', onclick: () => { try { hs?.conn.pc.close(); } catch (_) {} openHandshake(reconnectPid); } }, 'Mulai ulang');
+  const showFail = () => { restart.hidden = false; };
+  const setMode = m => { if (hs && !hs.conn.open) { try { hs.conn.pc.close(); } catch (_) {} } mode = m; segC.classList.toggle('on', m === 'create'); segA.classList.toggle('on', m === 'accept'); hs = null; draw(); };
+  segC.onclick = () => setMode('create'); segA.onclick = () => setMode('accept');
+  function draw() {
+    body.textContent = ''; say(''); restart.hidden = true;
+    const hint = el('div', { class: 'hs-status' }), qr = el('div');
+    if (mode === 'create') {
+      const out = el('textarea', { class: 'field out', readonly: '', placeholder: 'Kode undangan akan muncul di sini' });
+      const inp = el('textarea', { class: 'field', placeholder: 'Tempel kode balasan di sini' });
+      const gen = el('button', { class: 'Button smaller primary' }, 'Buat kode'), conn = el('button', { class: 'Button smaller primary', disabled: '' }, 'Sambungkan'), scan = el('button', { class: 'Button smaller translucent', disabled: '' }, 'Pindai QR');
+      const cp = copyBtn(() => out.value); cp.hidden = true;
+      gen.onclick = async () => {
+        gen.disabled = true; hint.textContent = 'Membuat kode… (maks. 5 detik)';
+        try { out.value = await makeOffer(); qr.replaceChildren(qrCanvas(out.value)); hint.textContent = `Kode ${out.value.length} karakter. Tunjukkan QR atau kirim kodenya, lalu pindai/tempel balasannya di langkah 2.`; inp.disabled = false; conn.disabled = false; scan.disabled = false; cp.hidden = false; }
+        catch (e) { hint.textContent = ''; say(e.message, 'err'); gen.disabled = false; }
+      };
+      conn.onclick = async () => {
+        if (!hs || hs.applied) return;               // sebuah undangan hanya boleh menerima satu balasan
+        conn.disabled = true; scan.disabled = true;
+        try { await applyAnswer(inp.value); hs.applied = true; inp.disabled = true; hint.textContent = ''; watchConn(hs.conn, say, showFail, 'Menyambungkan…'); }
+        catch (e) { say(friendly(e), 'err'); if (/wrong state/i.test(e.message)) showFail(); else { conn.disabled = false; scan.disabled = false; } }
+      };
+      scan.onclick = async () => { const t = await scanQR(); if (t && !conn.disabled) { inp.value = t; conn.click(); } };
+      body.append(el('div', { class: 'step' }, el('i', {}, '1'), 'Buat undangan dan kirim ke temanmu'), out, qr, el('div', { class: 'row' }, cp, gen),
+        el('div', { class: 'step' }, el('i', {}, '2'), 'Pindai atau tempel kode balasan darinya'), inp, el('div', { class: 'row' }, scan, conn), hint, status);
+      inp.disabled = true;
+    } else {
+      const inp = el('textarea', { class: 'field', placeholder: 'Tempel kode undangan di sini' });
+      const out = el('textarea', { class: 'field out', readonly: '', placeholder: 'Kode balasan akan muncul di sini' });
+      const mk = el('button', { class: 'Button smaller primary' }, 'Buat balasan'), scan = el('button', { class: 'Button smaller translucent' }, 'Pindai QR'), cp = copyBtn(() => out.value); cp.hidden = true;
+      mk.onclick = async () => {
+        mk.disabled = true; scan.disabled = true; hint.textContent = 'Membuat balasan… (maks. 5 detik)';
+        try { out.value = await makeAnswer(inp.value); qr.replaceChildren(qrCanvas(out.value)); inp.disabled = true; cp.hidden = false; hint.textContent = 'Tunjukkan QR ini atau kirim kodenya ke temanmu. Koneksi terbentuk otomatis setelah ia memindai/menempelkannya.'; watchConn(hs.conn, say, showFail, 'Menunggu temanmu memindai/menempelkan balasan…', true); }
+        catch (e) { hint.textContent = ''; say(friendly(e), 'err'); mk.disabled = false; scan.disabled = false; }
+      };
+      scan.onclick = async () => { const t = await scanQR(); if (t && !mk.disabled) { inp.value = t; mk.click(); } };
+      body.append(el('div', { class: 'step' }, el('i', {}, '1'), 'Pindai atau tempel kode undangan'), inp, el('div', { class: 'row' }, scan, mk),
+        el('div', { class: 'step' }, el('i', {}, '2'), 'Tunjukkan atau kirim balik kode balasan ini'), out, qr, el('div', { class: 'row' }, cp), hint, status);
+    }
+  }
+  modal(el('h2', {}, reconnectPid ? 'Sambungkan ulang' : 'Chat baru'),
+    el('p', {}, 'Tanpa server: kedua pihak bertukar kode sekali lewat chat apa pun (WhatsApp, email, dll.), lalu pesan mengalir langsung antar perangkat.'),
+    el('div', { class: 'seg' }, segC, segA), body, el('div', { class: 'row' }, restart, el('button', { class: 'Button smaller translucent', onclick: closeModal }, 'Tutup')));
+  draw();
+}
+
+/* ---------- Menu (Menu.tsx: membesar dari skala .85, 150 ms; menutup 200 ms) ---------- */
+let menuEl = null;
+function closeMenu() {
+  const m = menuEl; if (!m) return; menuEl = null;
+  m.bubble.classList.remove('open'); m.bubble.classList.add('closing');
+  if (m.onClose) m.onClose();
+  setTimeout(() => m.root.remove(), 220);
+}
+function openMenu(anchor, items, alignRight, point, onClose) {
+  closeMenu();
+  const bubble = el('div', { class: 'bubble menu-container custom-scroll', role: 'menu' });
+  for (const it of items) {
+    const row = el('div', { class: 'MenuItem compact has-ripple' + (it.danger ? ' destructive' : ''), role: 'menuitem', tabindex: 0,
+      onclick: () => { closeMenu(); it.fn(); }, onkeydown: e => { if (e.key === 'Enter') { closeMenu(); it.fn(); } } },
+      mkRipple(), icon(it.icon), el('span', { class: 'menu-item-name' }, it.label), it.sw != null ? el('label', { class: 'Switcher' }, el('input', it.sw ? { type: 'checkbox', checked: '' } : { type: 'checkbox' }), el('span', { class: 'widget' })) : null);
+    bubble.append(row);
+  }
+  const root = el('div', { class: 'Menu compact in-portal' }, el('div', { class: 'backdrop', onmousedown: e => { e.stopPropagation(); closeMenu(); }, oncontextmenu: e => { e.preventDefault(); closeMenu(); } }), bubble);
+  const r = anchor ? anchor.getBoundingClientRect() : null;
+  let x = point ? point.x : alignRight ? r.right : r.left, y = point ? point.y : r.bottom - 8;
+  root.style.cssText = `position:fixed;left:${x}px;top:${y}px;width:0;height:0;`;
+  bubble.classList.add('top', alignRight ? 'right' : 'left');
+  $('#portal').append(root);
+  const w = bubble.offsetWidth, h = bubble.offsetHeight;               // jaga agar tidak keluar layar
+  if (!alignRight && x + w > innerWidth - 8) { bubble.classList.replace('left', 'right'); alignRight = true; }
+  if (alignRight && x - w < 8) { x = Math.min(innerWidth - w - 8, Math.max(8, x - w)) + w; root.style.left = x + 'px'; }
+  if (y + h + 8 > innerHeight) { bubble.classList.replace('top', 'bottom'); }
+  bubble.style.transformOrigin = (bubble.classList.contains('bottom') ? 'bottom ' : 'top ') + (bubble.classList.contains('right') ? 'right' : 'left');
+  requestAnimationFrame(() => requestAnimationFrame(() => bubble.classList.add('open')));
+  menuEl = { root, bubble, onClose };
+}
+
+function applyTheme() {
+  document.documentElement.className = S.dark ? 'theme-dark' : 'theme-light';
+  $('meta[name=theme-color]').content = S.dark ? '#212121' : '#ffffff';
+}
+
+function askName(first) {
+  const inp = el('input', { class: 'field', placeholder: 'Namamu', maxlength: 40, value: S.me.name });
+  const ok = () => { const v = inp.value.trim(); if (!v) return inp.focus(); S.me.name = v; save(); closeModal(); if (first) toast('Halo, ' + v + '!'); };
+  inp.addEventListener('keydown', e => e.key === 'Enter' && ok());
+  modal(el('h2', {}, first ? 'Selamat datang' : 'Ubah namamu'), el('p', {}, 'Nama ini terlihat oleh lawan bicara saat tersambung.'), inp, el('div', { class: 'row' }, first ? null : el('button', { class: 'Button smaller translucent', onclick: closeModal }, 'Batal'), el('button', { class: 'Button smaller primary', onclick: ok }, 'Simpan')));
+  setTimeout(() => inp.focus(), 50);
+}
+function about() {
+  modal(el('h2', {}, 'Tentang Chit'), el('p', { style: 'white-space:pre-line' },
+    'Chat itu besar; Chit adalah versi minimnya: satu file, tanpa server, bisa dibawa ke mana saja.\n\nChat, panggilan suara/video, dan pairing QR peer-to-peer lewat WebRTC. Tidak ada server yang menyimpan atau meneruskan pesan atau media; hanya STUN publik untuk mengetahui alamat publikmu (dilewati saat offline).\n\nBatasan: kedua pihak harus online bersamaan, riwayat hanya tersimpan di perangkat ini, dan jaringan tertentu (CGNAT/kantor) dapat menghalangi koneksi langsung. Pindah jaringan memutus koneksi, gunakan "Sambungkan ulang". Kamera/mikrofon butuh file:/// atau HTTPS.'),
+    el('div', { class: 'row' }, el('button', { class: 'Button smaller primary', onclick: closeModal }, 'Mengerti')));
+}
+
+/* ---------- Pasang event ---------- */
+const searchEl = $('#q'), searchBox = $('#searchBox'), menuIcon = $('#menuIcon');
+function syncSearch() {
+  const focused = document.activeElement === searchEl;
+  searchBox.classList.toggle('has-focus', focused);
+  menuIcon.classList.toggle('state-back', focused || !!searchEl.value);   // hamburger berubah menjadi panah kembali
+  $('#searchClear').hidden = !searchEl.value;
+}
+function resetSearch() { searchEl.value = ''; filter = ''; searchEl.blur(); renderList(); syncSearch(); }
+searchEl.addEventListener('focus', syncSearch); searchEl.addEventListener('blur', syncSearch);
+searchEl.addEventListener('input', e => { filter = e.target.value; renderList(); syncSearch(); });
+searchEl.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); resetSearch(); } });
+$('#searchClear').onclick = () => { searchEl.value = ''; filter = ''; renderList(); searchEl.focus(); syncSearch(); };
+
+$('#menuBtn').onclick = e => {
+  if (menuIcon.classList.contains('state-back')) { resetSearch(); return; }
+  openMenu(e.currentTarget, [
+    { icon: 'plus', label: 'Chat baru', fn: () => openHandshake() },
+    { icon: 'moon', label: 'Mode gelap', sw: S.dark, fn: () => { S.dark = !S.dark; save(); applyTheme(); } },
+    { icon: 'edit', label: 'Ubah namaku', fn: () => askName(false) },
+    { icon: 'info', label: 'Tentang', fn: about }]);
+};
+$('#moreBtn').onclick = e => openMenu(e.currentTarget, [
+  { icon: 'link', label: 'Sambungkan ulang', fn: () => openHandshake(cur) },
+  { icon: 'del', label: 'Hapus chat', danger: true, fn: () => {
+    const c = chatOf(cur); if (!c) return;
+    const dlg = mountDialog([el('h2', {}, 'Hapus chat?'), el('p', {}, 'Riwayat chat dengan ' + c.name + ' dihapus dari perangkat ini.'),
+      el('div', { class: 'dialog-buttons' },
+        el('button', { class: 'Button smaller danger', type: 'button', onclick: () => { closeDialog(dlg); conns[cur]?.pc.close(); S.chats = S.chats.filter(x => x !== c); save(); closeChat(); } }, 'Hapus'),
+        el('button', { class: 'Button smaller translucent', type: 'button', onclick: () => closeDialog(dlg) }, 'Batal'))], 'confirm');
+    dlg.addEventListener('dismiss', () => closeDialog(dlg));
+  } }], true);
+$('#fab').onclick = () => openHandshake();
+$('#backBtn').onclick = closeChat;
+$('#callBtn').onclick = () => startCall(false); $('#vidBtn').onclick = () => startCall(true);
+$('#cMic').onclick = e => { const t = call?.stream?.getAudioTracks()[0]; if (t) { t.enabled = !t.enabled; e.currentTarget.classList.toggle('off', !t.enabled); } };
+$('#cCam').onclick = e => { const t = call?.stream?.getVideoTracks()[0]; if (t) { t.enabled = !t.enabled; e.currentTarget.classList.toggle('off', !t.enabled); } };
+$('#cEnd').onclick = () => { if (call) { sendRaw(call.pid, { t: 'hangup' }); endCall(); } };
+$('#downBtn').onclick = () => { const sc = $('#msgs'); sc.style.scrollBehavior = 'smooth'; sc.scrollTop = sc.scrollHeight; downUnread = 0; updateDown(); };
+$('#msgs').addEventListener('scroll', updateDown, { passive: true });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (overlay) closeModal(); else if (menuEl) closeMenu(); else if (cur) closeChat(); } });
+addEventListener('beforeunload', () => Object.values(conns).forEach(c => c.pc.close()));
+
+// Ikon pada tombol statis, riak pada semua tombol berriak
+const putIcons = { '#backBtn': ['arrow-left'], '#callBtn': ['phone'], '#vidBtn': ['video'], '#moreBtn': ['more'], '#cMic': ['mic'], '#cCam': ['video'], '#cEnd': ['hangup'],
+  '#fab': ['new-chat-filled', 'close'], '#searchClear': ['close'], '#downBtn': ['down'] };
+for (const [sel, names] of Object.entries(putIcons)) $(sel).append(...names.map(n => icon(n)));
+document.querySelectorAll('.Button.has-ripple').forEach(b => b.append(mkRipple()));
+$('#searchIcon').innerHTML = ICON.search;
+// Kelas platform dan tinggi layar, seperti Telegram Web A
+const UA = navigator.userAgent;
+document.body.classList.toggle('is-ios', /iPad|iPhone|iPod/.test(UA));
+document.body.classList.toggle('is-android', /Android/.test(UA));
+const setVh = () => document.documentElement.style.setProperty('--vh', innerHeight * 0.01 + 'px');
+setVh(); addEventListener('resize', setVh);
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) document.body.classList.add('no-page-transitions', 'no-message-sending-animations', 'no-context-menu-animations', 'no-message-composer-animations');
+
+/* ---------- Mulai ---------- */
+applyTheme(); render();
+if (!S.me.name) askName(true);

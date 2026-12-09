@@ -1,0 +1,112 @@
+/* Chit: gaya tambahan di atas upstream.css (lisensi GPL-3.0-or-later, lihat LICENSE) */
+
+[hidden]{display:none!important}
+/* Ikon: Chit memakai SVG sebaris, bukan font ikon Telegram */
+.icon{font-family:inherit;font-style:normal;display:inline-flex;align-items:center;justify-content:center;line-height:1}
+.icon::before,.icon::after{content:none !important}
+.icon>svg{width:1em;height:1em;fill:currentColor;display:block;flex:none}
+.MessageOutgoingStatus{display:inline-flex;align-items:center;color:var(--color-text-meta)}
+.MessageOutgoingStatus.is-read{color:var(--color-text-meta-colored)}
+.MessageOutgoingStatus .icon{font-size:1.1875rem}
+
+/* Latar chat: gradasi lembut + pola titik (aset latar Telegram tidak ikut disalin) */
+:root{--chit-wall:linear-gradient(160deg,#dfe9c9 0%,#c9dfc0 35%,#cfe3d4 70%,#d6e6cd 100%);--chit-dots:rgba(70,110,60,.07)}
+html.theme-dark{--chit-wall:linear-gradient(160deg,#0f0f0f 0%,#17141f 50%,#0f0f0f 100%);--chit-dots:rgba(255,255,255,.035)}
+#MiddleColumn{background:var(--chit-wall);isolation:isolate}
+#MiddleColumn::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:radial-gradient(var(--chit-dots) 1.5px,transparent 1.6px),radial-gradient(var(--chit-dots) 1px,transparent 1.1px);background-size:28px 28px,17px 17px;background-position:0 0,9px 11px}
+.messages-layout{position:relative;display:flex;flex-direction:column;height:100%;min-height:0}
+.messages-layout>.Transition{flex:1;min-height:0}
+.MessageList.with-default-bg{background:none}
+.messages-container{width:100%;max-width:45.5rem;margin:0 auto}
+.just-mounted{animation:live-tail-message-mount .2s ease-out}
+.Message.own.just-mounted{transform-origin:bottom right}
+
+/* Layar awal bermerek */
+#empty{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+#empty .brand{display:flex;flex-direction:column;align-items:center;gap:.25rem;padding:1.25rem 2rem;border-radius:1.5rem;background:rgba(0,0,0,.28);color:#fff;backdrop-filter:blur(10px);text-align:center}
+#empty .brand b{font-size:2.25rem;font-weight:700;letter-spacing:-.02em}
+#empty .brand i{font-style:normal;opacity:.9;font-size:.9375rem}
+#empty .brand span{margin-top:.5rem;font-size:.875rem;opacity:.75}
+.empty-list{padding:3rem 1.5rem;text-align:center;color:var(--color-text-secondary);line-height:1.5}
+@media (max-width:925px){#empty{display:none}}
+
+/* Header: status ketik dengan titik bergerak */
+.ChatInfo{display:flex;align-items:center;gap:.75rem;min-width:0}
+.status.typing{color:var(--color-primary)}
+.status.typing .dots{display:inline-flex;gap:2px;margin-left:3px;vertical-align:middle}
+.status.typing .dots i{width:3px;height:3px;border-radius:50%;background:currentColor;animation:chit-dot 1.2s infinite ease-in-out}
+.status.typing .dots i:nth-child(2){animation-delay:.15s}.status.typing .dots i:nth-child(3){animation-delay:.3s}
+@keyframes chit-dot{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-2px)}}
+.user-status.online{color:var(--color-primary)}
+.Chat .typing-status{color:var(--color-primary)}
+
+/* Composer sederhana (textarea, bukan contenteditable seperti aslinya) */
+#message-input-text{position:relative;flex:1;min-width:0;padding:0 1rem}
+#message-input-text .input-scroller{margin:0 !important;padding:0 !important}
+#message-input-text #inp{padding:.8125rem 0 !important;min-height:3rem}
+#message-input-text .placeholder-text{top:.8125rem;left:1rem}
+#MiddleColumn .middle-column-footer:not(.no-composer){padding-bottom:calc(.5rem + env(safe-area-inset-bottom)) !important}
+:root{--composer-height:3rem}
+.input-scroller-content{position:relative;display:flex}
+#inp{display:block;width:100%;border:0;outline:0;background:transparent;color:var(--color-text);font:inherit;line-height:1.3125;resize:none;max-height:10rem;overflow-y:auto;padding:0}
+.placeholder-text{position:absolute;left:1rem;top:0;pointer-events:none;color:var(--color-text-secondary);opacity:.8}
+.messaging-disabled-inner{display:flex;align-items:center;justify-content:center;gap:1rem;padding:.5rem 1rem;color:var(--color-text-secondary)}
+.Button.send:disabled{cursor:default}
+
+/* Tombol gulir ke bawah */
+.FloatingActionButtons{position:absolute;right:1rem;bottom:5.5rem;z-index:5;pointer-events:none}
+.FloatingActionButtons .root{position:relative;transform:translateY(4.5rem) scale(.8);opacity:0;transition:transform .25s cubic-bezier(.34,1.56,.64,1),opacity .2s;pointer-events:none}
+.FloatingActionButtons.revealed .root{transform:none;opacity:1;pointer-events:auto}
+.FloatingActionButtons .Button{width:3rem;height:3rem;background:color-mix(in srgb,var(--color-background) 80%,transparent);color:var(--color-text-secondary);backdrop-filter:blur(1.25rem) saturate(180%);box-shadow:var(--shadow-glass,0 1px 4px rgba(0,0,0,.2))}
+.FloatingActionButtons .unread-count{position:absolute;top:-.5rem;left:50%;transform:translateX(-50%);min-width:1.375rem;height:1.375rem;padding:0 .4375rem;border-radius:.75rem;background:var(--color-primary);color:#fff;font-size:.875rem;font-weight:500;line-height:1.375rem;text-align:center;animation:chit-pop .25s cubic-bezier(.34,1.56,.64,1)}
+@keyframes chit-pop{from{transform:translateX(-50%) scale(0)}}
+
+/* Toast */
+#toast{position:fixed;left:50%;top:calc(.75rem + env(safe-area-inset-top));transform:translate(-50%,-1.5rem);z-index:100;background:color-mix(in srgb,var(--color-toast-background,#202020) 85%,transparent);color:#fff;padding:.625rem 1.125rem;border-radius:1.5rem;font-size:.9375rem;opacity:0;pointer-events:none;transition:opacity .2s,transform .25s cubic-bezier(.33,1,.68,1);max-width:90vw;backdrop-filter:blur(1.25rem) saturate(180%)}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* Isi dialog jabat tangan */
+.modal-content p{color:var(--color-text-secondary);font-size:.9375rem;line-height:1.45;margin:.375rem 0 .75rem}
+.modal-content .modal-help{margin:0}
+.modal-header{padding-bottom:.25rem}
+.seg{display:flex;background:var(--color-background-secondary);border-radius:.75rem;padding:.1875rem;margin:.75rem 0}
+.seg button{border:0;background:none;cursor:pointer;flex:1;padding:.5rem;border-radius:.5625rem;font-weight:500;font-size:.9375rem;color:var(--color-text-secondary);transition:background .15s,color .15s}
+.seg button.on{background:var(--color-background);color:var(--color-primary);box-shadow:0 1px 2px var(--color-default-shadow)}
+.field{display:block;width:100%;border:1px solid var(--color-borders);border-radius:.75rem;background:transparent;color:var(--color-text);padding:.75rem .875rem;font:inherit;font-size:.9375rem;outline:0;resize:none;transition:border-color .15s,box-shadow .15s}
+.field:focus{border-color:var(--color-primary);box-shadow:0 0 0 1px var(--color-primary)}
+textarea.field{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.75rem;height:5.5rem;word-break:break-all}
+.row{display:flex;gap:.5rem;justify-content:flex-end;margin-top:.75rem;flex-wrap:wrap}
+.row .Button,.dialog-buttons .Button{width:auto}
+.step{display:flex;gap:.625rem;align-items:flex-start;margin:.875rem 0 .375rem;font-weight:500;font-size:.9375rem}
+.step i{font-style:normal;width:1.5rem;height:1.5rem;border-radius:50%;background:var(--color-primary);color:#fff;display:grid;place-items:center;font-size:.8125rem;flex:none}
+.hs-status{font-size:.875rem;margin-top:.5rem;color:var(--color-text-secondary);min-height:1.25rem}
+.hs-status.ok{color:var(--color-green)}.hs-status.err{color:var(--color-error)}
+.dialog-buttons{margin-top:.75rem}
+
+/* ---------- Layar panggilan ---------- */
+#call{position:fixed;inset:0;z-index:55;background:radial-gradient(circle at 50% 28%,#2f3358,#0e0f1e 70%);color:#fff;display:flex;flex-direction:column;align-items:center}
+#rv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+#lv{position:absolute;right:1rem;top:calc(5rem + env(safe-area-inset-top));width:6.5rem;aspect-ratio:3/4;object-fit:cover;border-radius:1rem;transform:scaleX(-1);background:#222;box-shadow:0 4px 18px rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.25);z-index:2}
+#call.audio #rv,#call.audio #lv{display:none}
+#call:not(.audio) #cav{display:none}
+.ctop{position:relative;z-index:2;text-align:center;margin-top:calc(1.5rem + env(safe-area-inset-top));text-shadow:0 1px 6px rgba(0,0,0,.6)}
+#cname{font-size:1.5rem;font-weight:500} #cstat{margin-top:.25rem;font-size:1rem;opacity:.85;font-variant-numeric:tabular-nums}
+#cav{position:relative;z-index:2;margin:auto 0}
+#cav .Avatar{--_size:9rem !important;font-size:3.5rem;box-shadow:0 0 0 .75rem rgba(255,255,255,.08),0 0 0 1.5rem rgba(255,255,255,.05)}
+.cctl{position:absolute;bottom:calc(2rem + env(safe-area-inset-bottom));left:0;right:0;display:flex;gap:1.25rem;justify-content:center;z-index:2}
+.cbtn{width:3.75rem;height:3.75rem;border-radius:50%;background:rgba(255,255,255,.18);backdrop-filter:blur(14px) saturate(1.5);border:1px solid rgba(255,255,255,.3);display:grid;place-items:center;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 4px 14px rgba(0,0,0,.3);transition:transform .15s,background .15s}
+.cbtn:active{transform:scale(.92)} .cbtn.off{background:#fff;color:#111} .cbtn.end{background:#e53935;border-color:transparent}
+.cbtn svg{width:1.75rem;height:1.75rem}
+/* ---------- Pemindai QR ---------- */
+.scan{position:fixed;inset:0;z-index:70;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:1rem;padding:1.5rem 1rem calc(1.5rem + env(safe-area-inset-bottom))}
+.scan video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.scan .frame{position:absolute;left:50%;top:42%;width:min(70vw,18rem);aspect-ratio:1;transform:translate(-50%,-50%);border:3px solid #fff;border-radius:1.5rem;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}
+.scan .cap{position:relative;padding:.5rem 1rem;border-radius:1rem;background:rgba(0,0,0,.55);backdrop-filter:blur(8px);font-size:.9375rem}
+.scan .Button{position:relative;width:auto;background:rgba(255,255,255,.2);color:#fff;backdrop-filter:blur(8px)}
+.qr{display:block;margin:.75rem auto 0;width:min(100%,15rem);height:auto;image-rendering:pixelated;border-radius:.75rem;border:1px solid var(--color-borders)}
+::-webkit-scrollbar{width:6px} ::-webkit-scrollbar-thumb{background:rgba(112,117,121,.35);border-radius:3px}
+
+/* Tombol kembali hanya di layar sempit; tombol kirim redup saat kosong */
+@media (min-width:926px){#backBtn{display:none}}
+.Composer>.Button.send:disabled{opacity:.5}
+.Composer>.Button.send.ready{opacity:1;animation:grow-icon .3s ease-out}

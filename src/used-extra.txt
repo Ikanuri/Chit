@@ -1,0 +1,6 @@
+theme-dark theme-light is-ios is-android is-macos no-page-transitions no-glass-effect no-message-sending-animations
+no-context-menu-animations no-message-composer-animations keyboard-visible live-tail message-list-item scrolled
+left-column-open left-column-animating ui-ready compact custom-scroll opacity-transition fast not-open not-shown open shown closing
+confirm selected has-menu-open focused destructive danger primary secondary translucent smaller tiny round default click-allowed
+text-only in-portal menu-container bubble top bottom left right Transition_slide Transition_slide-active
+ icon-close icon-new-chat-filled icon-new-send icon-search icon-arrow-left icon-more icon-down icon-copy icon-phone icon-video icon-mic icon-hangup icon-check icon-dcheck icon-clock icon-send icon-plus icon-moon icon-edit icon-info icon-link icon-del grow-icon hide-icon

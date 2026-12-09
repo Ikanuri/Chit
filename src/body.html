@@ -1,0 +1,75 @@
+<div id="Main" class="left-column-open">
+  <div id="LeftColumn">
+    <div id="LeftColumn-main">
+      <div class="LeftMainHeader">
+        <div id="LeftMainHeader" class="left-header">
+          <div class="DropdownMenu">
+            <button class="Button smaller translucent round has-ripple" id="menuBtn" type="button" aria-label="Menu" title="Menu">
+              <div class="animated-menu-icon" id="menuIcon"></div>
+            </button>
+          </div>
+          <div class="SearchInput" id="searchBox">
+            <div class="icon-container-left">
+              <i class="icon icon-search search-icon" id="searchIcon"></i>
+              <i class="icon icon-arrow-left back-icon" id="searchBack" hidden></i>
+            </div>
+            <div></div>
+            <input id="q" type="text" class="form-control" placeholder="Cari" autocomplete="off" spellcheck="false">
+            <div class="icon-container-right">
+              <button class="Button tiny translucent round" id="searchClear" type="button" aria-label="Hapus" hidden></button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="Transition">
+        <div class="Transition_slide Transition_slide-active">
+          <div class="ChatFolders">
+            <div class="ChatFolders-content">
+              <div class="chat-list custom-scroll" id="chatlist"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="NewChatButton revealed" id="fabWrap">
+        <button class="Button round primary has-ripple" id="fab" type="button" aria-label="Chat baru" title="Chat baru"></button>
+      </div>
+    </div>
+  </div>
+  <div id="MiddleColumn" class="ui-ready">
+    <div id="empty"><div class="brand"><b>Chit</b><i>chat mini yang portabel</i><span>Pilih chat atau mulai yang baru</span></div></div>
+    <div class="messages-layout" id="chatview" hidden>
+      <div class="MiddleHeader" id="mhead">
+        <button class="Button smaller translucent round has-ripple back-button" id="backBtn" type="button" aria-label="Kembali"></button>
+        <div class="Transition"><div class="Transition_slide Transition_slide-active"><div class="chat-info-wrapper"><div class="ChatInfo" id="mtitle"></div></div></div></div>
+        <div class="header-tools">
+          <button class="Button smaller translucent round has-ripple" id="callBtn" type="button" aria-label="Panggilan suara" hidden></button>
+          <button class="Button smaller translucent round has-ripple" id="vidBtn" type="button" aria-label="Panggilan video" hidden></button>
+          <button class="Button smaller translucent round has-ripple" id="moreBtn" type="button" aria-label="Lainnya"></button>
+        </div>
+      </div>
+      <div class="Transition"><div class="Transition_slide Transition_slide-active">
+        <div class="MessageList custom-scroll with-default-bg" id="msgs"><div class="messages-container" id="wrap"></div></div>
+      </div></div>
+      <div class="FloatingActionButtons revealed" id="fabDown">
+        <div class="root"><button class="Button round translucent" id="downBtn" type="button" aria-label="Ke bawah"></button><div class="unread-count" id="downBadge" hidden></div></div>
+      </div>
+      <div class="middle-column-footer" id="footer">
+        <div class="Composer is-chat-composer shown mounted" id="composer"></div>
+        <div class="messaging-disabled shown" id="offline" hidden></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="call" hidden>
+  <video id="rv" playsinline autoplay></video>
+  <video id="lv" playsinline autoplay muted></video>
+  <div class="ctop"><div id="cname"></div><div id="cstat"></div></div>
+  <div id="cav"></div>
+  <div class="cctl">
+    <button class="cbtn" id="cMic" aria-label="Bisukan mikrofon"></button>
+    <button class="cbtn" id="cCam" aria-label="Matikan kamera"></button>
+    <button class="cbtn end" id="cEnd" aria-label="Akhiri panggilan"></button>
+  </div>
+</div>
+<div id="portal"></div>
+<div id="toast"></div>
