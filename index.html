@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
-<title>Obrolan P2P</title>
+<title>Chit</title>
+<meta name="description" content="Chit: chat mini yang portabel. Satu file, peer-to-peer lewat WebRTC, tanpa server.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='16'%20fill='%233390ec'/%3E%3Cpath%20d='M32%2014c-10%200-18%206.500-18%2015%200%204.600%202.400%208.700%206.200%2011.400L18%2050l9.500-4.200c1.400.3%203%20.5%204.500.5%2010%200%2018-6.500%2018-15S42%2014%2032%2014z'%20fill='white'/%3E%3C/svg%3E">
 <style>
 /* Palet, radius, dan transisi diacuan dari variabel desain telegram-tt (GPL-3.0);
    kode di file ini ditulis ulang, tidak disalin. */
@@ -107,7 +109,10 @@ svg{width:1.5rem;height:1.5rem;fill:currentColor;flex:none}
 .mt .read{color:var(--tick-read)}
 @keyframes pop{from{opacity:0;transform:translateY(6px) scale(.97)}to{opacity:1;transform:none}}
 #empty{position:absolute;inset:0;display:grid;place-items:center;z-index:1;pointer-events:none}
-#empty span{padding:.25rem 1rem;border-radius:1rem;background:rgba(0,0,0,.28);color:#fff;font-size:.9375rem;backdrop-filter:blur(8px)}
+#empty .brand{display:flex;flex-direction:column;align-items:center;gap:.25rem;padding:1.25rem 2rem;border-radius:1.5rem;background:rgba(0,0,0,.28);color:#fff;backdrop-filter:blur(10px);text-align:center}
+#empty .brand b{font-size:2.25rem;font-weight:700;letter-spacing:-.02em}
+#empty .brand i{font-style:normal;opacity:.9;font-size:.9375rem}
+#empty .brand span{margin-top:.5rem;font-size:.875rem;opacity:.75}
 .composer{position:absolute;left:0;right:0;bottom:0;padding:.5rem .75rem calc(.5rem + env(safe-area-inset-bottom));display:flex;justify-content:center;pointer-events:none}
 .cinner{width:100%;max-width:45.5rem;display:flex;align-items:flex-end;gap:.5rem;pointer-events:auto}
 .cbox{flex:1;min-height:3.125rem;display:flex;align-items:center;background:var(--color-input-bg);border-radius:1.5rem;box-shadow:var(--shadow);padding:0 1rem}
@@ -198,7 +203,7 @@ html.dark .btn:hover{background:rgba(135,116,225,.15)}
     <button class="fab" id="fab" aria-label="Chat baru"><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75z"/></svg></button>
   </aside>
   <main id="mid">
-    <div id="empty"><span>Pilih chat atau mulai yang baru</span></div>
+    <div id="empty"><div class="brand"><b>Chit</b><i>chat mini yang portabel</i><span>Pilih chat atau mulai yang baru</span></div></div>
     <div class="mhead" id="mhead" hidden>
       <button class="icon-btn back" id="backBtn" aria-label="Kembali"><svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20z"/></svg></button>
       <div class="mtitle" id="mtitle"></div>
@@ -12632,7 +12637,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 <script>
 'use strict';
 /* =========================================================================
-   Obrolan P2P: chat peer-to-peer lewat WebRTC DataChannel, satu file, tanpa server.
+   Chit (chat mini yang portabel): chat peer-to-peer lewat WebRTC DataChannel, satu file, tanpa server.
    Signaling dilakukan manual (salin-tempel kode). STUN publik hanya untuk
    mengetahui alamat publik; pesan tidak pernah lewat server mana pun.
    ======================================================================= */
@@ -12658,9 +12663,9 @@ const GRADS = [['#ff885e','#ff516a'],['#ffcd6a','#ffa85c'],['#82b1ff','#665fff']
 /* ---------- Keadaan & penyimpanan ---------- */
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 let S;
-try { S = JSON.parse(localStorage.getItem('obrolan_v1')) } catch (_) {}
+try { S = JSON.parse(localStorage.getItem('chit_v1') || localStorage.getItem('obrolan_v1')) } catch (_) {}
 S = S || { me: { name: '', pid: uid() + uid() }, chats: [], dark: matchMedia('(prefers-color-scheme: dark)').matches };
-const save = () => { try { localStorage.setItem('obrolan_v1', JSON.stringify(S)) } catch (_) {} };
+const save = () => { try { localStorage.setItem('chit_v1', JSON.stringify(S)) } catch (_) {} };
 const conns = {};            // pid -> koneksi aktif
 let cur = null;              // pid chat yang sedang dibuka
 let filter = '';
@@ -12809,7 +12814,7 @@ function onData(conn, d) {
     const m = { id: String(d.id), out: false, text: String(d.text).slice(0, 4000), ts: Date.now(), seen: false };
     c.msgs.push(m); clearTimeout(typing[pid]); delete typing[pid];
     if (cur === pid && !document.hidden) { m.seen = true; sendRaw(pid, { t: 'ack', ids: [m.id], read: true }); renderMsgs(true); renderHeader(); }
-    else { c.unread = (c.unread || 0) + 1; sendRaw(pid, { t: 'ack', ids: [m.id], read: false }); if (document.hidden) document.title = '● Obrolan P2P'; }
+    else { c.unread = (c.unread || 0) + 1; sendRaw(pid, { t: 'ack', ids: [m.id], read: false }); if (document.hidden) document.title = '● Chit'; }
     save(); renderList();
   } else if (d.t === 'ack') {
     let ch = false;
@@ -12820,7 +12825,7 @@ function onData(conn, d) {
     renderList(); if (cur === pid) renderHeader();
   }
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { document.title = 'Obrolan P2P'; if (cur) { markRead(cur); const c = chatOf(cur); if (c) { c.unread = 0; save(); renderList(); } } } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { document.title = 'Chit'; if (cur) { markRead(cur); const c = chatOf(cur); if (c) { c.unread = 0; save(); renderList(); } } } });
 
 /* ---------- Panggilan suara/video ---------- */
 let call = null;   // { pid, video, state: 'calling' | 'incoming' | 'active', stream, t0, timer, timeout }
@@ -12964,7 +12969,7 @@ const gathered = pc => new Promise(res => {
 });
 const b64 = u8 => { let s = ''; u8.forEach(b => s += String.fromCharCode(b)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
-/* ---------- Kode pairing ringkas (OBR2) ----------
+/* ---------- Kode pairing ringkas (CHT2) ----------
    SDP mentah ±560 karakter, padahal lawan bicara hanya butuh: kredensial ICE, sidik jari DTLS,
    dan daftar alamat kandidat. Semuanya dikemas biner lalu base64url; sisanya disusun ulang dari kerangka. */
 const CAND_TYPES = ['host', 'srflx', 'relay', 'prflx'];
@@ -12992,7 +12997,7 @@ function pack(desc) {
     else continue;
     body.push(kind | (typ << 2), ...bytes, port >> 8, port & 255); n++;
   }
-  return 'OBR2.' + b64(new Uint8Array([...out, n, ...body]));
+  return 'CHT2.' + b64(new Uint8Array([...out, n, ...body]));
 }
 function unpack(u8) {
   let i = 0; if (u8[i++] !== 1) throw new Error('Versi kode tidak dikenal');
@@ -13019,7 +13024,7 @@ function unpack(u8) {
 async function encode(desc) { return pack(desc); }
 async function decode(code) {
   code = code.replace(/\s+/g, '');
-  let m = /^OBR2\.([\w-]+)$/.exec(code); if (m) return unpack(unb64(m[1]));
+  let m = /^(?:CHT|OBR)2\.([\w-]+)$/.exec(code); if (m) return unpack(unb64(m[1]));
   m = /^OBR1([ZP])\.(.+)$/.exec(code); if (!m) throw new Error('Kode tidak valid');   // format lama tetap bisa dibaca
   let u8 = unb64(m[2]);
   if (m[1] === 'Z') u8 = new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
@@ -13074,7 +13079,7 @@ async function scanQR() {
           cx.drawImage(v, 0, 0, cv.width, cv.height);
           try { text = jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height)?.data; } catch (_) {}
         }
-        if (text && /^OBR/.test(text.trim())) return end(text.trim());
+        if (text && /^(CHT|OBR)/.test(text.trim())) return end(text.trim());
       }
       timer = setTimeout(tick, 150);
     };
@@ -13168,8 +13173,8 @@ function askName(first) {
   setTimeout(() => inp.focus(), 50);
 }
 function about() {
-  modal(el('h2', {}, 'Tentang'), el('p', { style: 'white-space:pre-line' },
-    'Chat, panggilan suara/video, dan pairing QR peer-to-peer lewat WebRTC. Tidak ada server yang menyimpan atau meneruskan pesan atau media; hanya STUN publik untuk mengetahui alamat publikmu (dilewati saat offline).\n\nBatasan: kedua pihak harus online bersamaan, riwayat hanya tersimpan di perangkat ini, dan jaringan tertentu (CGNAT/kantor) dapat menghalangi koneksi langsung. Pindah jaringan memutus koneksi, gunakan "Sambungkan ulang". Kamera/mikrofon butuh file:/// atau HTTPS.'),
+  modal(el('h2', {}, 'Tentang Chit'), el('p', { style: 'white-space:pre-line' },
+    'Chat itu besar; Chit adalah versi minimnya: satu file, tanpa server, bisa dibawa ke mana saja.\n\nChat, panggilan suara/video, dan pairing QR peer-to-peer lewat WebRTC. Tidak ada server yang menyimpan atau meneruskan pesan atau media; hanya STUN publik untuk mengetahui alamat publikmu (dilewati saat offline).\n\nBatasan: kedua pihak harus online bersamaan, riwayat hanya tersimpan di perangkat ini, dan jaringan tertentu (CGNAT/kantor) dapat menghalangi koneksi langsung. Pindah jaringan memutus koneksi, gunakan "Sambungkan ulang". Kamera/mikrofon butuh file:/// atau HTTPS.'),
     el('div', { class: 'row' }, el('button', { class: 'btn fill', onclick: closeModal }, 'Mengerti')));
 }
 
