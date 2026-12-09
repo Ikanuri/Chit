@@ -1,6 +1,18 @@
 # Pemberitahuan pihak ketiga
 
-`index.html` menanam dua library, masing-masing dengan lisensi aslinya. Pemberitahuan hak cipta juga dipertahankan sebagai komentar di dalam `index.html`.
+`index.html` memuat bagian-bagian berikut, masing-masing dengan lisensi aslinya. Pemberitahuan hak cipta juga dipertahankan sebagai komentar di dalam `index.html`.
+
+## Telegram Web A
+
+- Hak cipta (c) Alexander Zinchuk
+- Lisensi: GNU General Public License v3.0 atau yang lebih baru (GPL-3.0-or-later), lihat `LICENSE`
+- Sumber: <https://github.com/Ajaxy/telegram-tt>, commit `96f6294` (2026-12-07)
+- Yang dipakai:
+  - stylesheet SCSS komponen (ripple, tombol, daftar chat, header, balon pesan, menu, dialog, pencarian, composer, transisi, kolom utama), dikompilasi lalu dipangkas menjadi `src/upstream.css`;
+  - variabel tema terang/gelap dari `src/styles/themes.json` dan `DESIGN.md`, menjadi `src/theme.css`;
+  - struktur markup dan nama kelas komponen tersebut, serta bentuk SVG ekor balon pesan (`MessageAppendix`).
+- Yang tidak dipakai: logika aplikasi, kerangka Teact, kode MTProto, font ikon, aset gambar, dan nama atau logo Telegram.
+- Chit bukan produk Telegram dan tidak berafiliasi dengannya.
 
 ## qrcode-generator 2.0.4
 
@@ -15,7 +27,3 @@
 - Lisensi: Apache License 2.0, <https://www.apache.org/licenses/LICENSE-2.0>
 - Sumber: <https://github.com/cozmo/jsQR>
 - Fungsi: membaca QR dari kamera atau foto (cadangan bila `BarcodeDetector` browser tidak tersedia).
-
-## Acuan desain
-
-Nilai desain (palet warna, radius, tata letak) mengacu pada [telegram-tt](https://github.com/Ajaxy/telegram-tt) (GPL-3.0). Tidak ada kode atau aset yang disalin.
