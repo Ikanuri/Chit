@@ -659,19 +659,54 @@ function qrCanvas(text) {
   for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect((k + qz) * sc, (r + qz) * sc, sc, sc);
   return c;
 }
+/* Cadangan: foto QR dengan kamera bawaan HP (input file + capture). Tidak butuh konteks aman maupun internet,
+   jadi tetap jalan untuk halaman yang dibuka dari pengelola file (content://) atau saat offline. */
+async function decodeQRFromFile(file) {
+  let bmp;
+  try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (_) { try { bmp = await createImageBitmap(file); } catch (_) { return null; } }
+  const ok = t => t && /^(CHT|OBR)/.test(t.trim()) ? t.trim() : null;
+  if (window.BarcodeDetector) { try { const r = ok((await new BarcodeDetector({ formats: ['qr_code'] }).detect(bmp))[0]?.rawValue); if (r) { bmp.close?.(); return r; } } catch (_) {} }
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+  for (const max of [1200, 800, 1800, 500]) {              // foto 12 MP lambat; kadang lebih terbaca bila diperkecil
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k); cx.drawImage(bmp, 0, 0, cv.width, cv.height);
+    let t = null; try { t = ok(jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height)?.data); } catch (_) {}
+    if (t) { bmp.close?.(); return t; }
+    await new Promise(r => setTimeout(r));
+  }
+  bmp.close?.(); return null;
+}
+function photoQR() {
+  return new Promise(resolve => {
+    const inp = el('input', { type: 'file', accept: 'image/*', capture: 'environment', style: 'position:fixed;left:-9999px;opacity:0' });
+    let done = false; const end = v => { if (done) return; done = true; inp.remove(); resolve(v); };
+    inp.addEventListener('cancel', () => end(null));
+    inp.addEventListener('change', async () => {
+      const f = inp.files && inp.files[0]; if (!f) return end(null);
+      toast('Membaca QR dari foto…');
+      const text = await decodeQRFromFile(f);
+      if (!text) toast('QR tidak terbaca. Dekatkan kamera, pastikan terang dan tidak miring, lalu coba lagi.');
+      end(text);
+    });
+    document.body.append(inp); inp.click();
+  });
+}
+
 async function scanQR() {
-  if (!navigator.mediaDevices?.getUserMedia) { toast('Kamera tidak tersedia di mode ini. Buka lewat file:/// atau HTTPS.'); return null; }
+  if (!navigator.mediaDevices?.getUserMedia) { toast('Kamera langsung tidak tersedia di mode ini; membuka kamera bawaan…'); return photoQR(); }
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } } }); }
-  catch (e) { toast(e.name === 'NotAllowedError' ? 'Izin kamera ditolak' : 'Kamera tidak bisa dibuka'); return null; }
+  catch (e) { toast((e.name === 'NotAllowedError' ? 'Izin kamera ditolak' : 'Kamera langsung tidak bisa dibuka') + '; membuka kamera bawaan…'); return photoQR(); }
   return new Promise(resolve => {
     const v = el('video', { playsinline: '', autoplay: '' }); v.muted = true; v.srcObject = stream;
     const box = el('div', { class: 'scan' }, v, el('div', { class: 'frame' }), el('div', { class: 'cap' }, 'Arahkan kamera ke QR temanmu'), el('button', { class: 'Button smaller translucent', onclick: () => end(null) }, 'Batal'));
-    document.body.append(box);
+    document.body.append(box); document.body.classList.add('is-scanning');                     // dialog pairing disembunyikan agar tidak menutupi kamera
+    const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(null); } };
+    document.addEventListener('keydown', onKey, true);
     const det = window.BarcodeDetector ? new BarcodeDetector({ formats: ['qr_code'] }) : null;   // bawaan browser bila ada
     const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
     let done = false, timer;
-    const end = t => { if (done) return; done = true; clearTimeout(timer); stream.getTracks().forEach(k => k.stop()); box.remove(); resolve(t); };
+    const end = t => { if (done) return; done = true; clearTimeout(timer); document.removeEventListener('keydown', onKey, true); stream.getTracks().forEach(k => k.stop()); box.remove(); document.body.classList.remove('is-scanning'); resolve(t); };
     const tick = async () => {
       if (done) return;
       if (v.videoWidth) {
@@ -736,34 +771,36 @@ function openHandshake(reconnectPid) {
     if (mode === 'create') {
       const out = el('textarea', { class: 'field out', readonly: '', placeholder: 'Kode undangan akan muncul di sini' });
       const inp = el('textarea', { class: 'field', placeholder: 'Tempel kode balasan di sini' });
-      const gen = el('button', { class: 'Button smaller primary' }, 'Buat kode'), conn = el('button', { class: 'Button smaller primary', disabled: '' }, 'Sambungkan'), scan = el('button', { class: 'Button smaller translucent', disabled: '' }, 'Pindai QR');
+      const gen = el('button', { class: 'Button smaller primary' }, 'Buat kode'), conn = el('button', { class: 'Button smaller primary', disabled: '' }, 'Sambungkan'), scan = el('button', { class: 'Button smaller translucent', disabled: '' }, 'Pindai QR'), foto = el('button', { class: 'Button smaller translucent', disabled: '' }, 'Foto QR');
       const cp = copyBtn(() => out.value); cp.hidden = true;
       gen.onclick = async () => {
         gen.disabled = true; hint.textContent = 'Membuat kode… (maks. 5 detik)';
-        try { out.value = await makeOffer(); qr.replaceChildren(qrCanvas(out.value)); hint.textContent = `Kode ${out.value.length} karakter. Tunjukkan QR atau kirim kodenya, lalu pindai/tempel balasannya di langkah 2.`; inp.disabled = false; conn.disabled = false; scan.disabled = false; cp.hidden = false; }
+        try { out.value = await makeOffer(); qr.replaceChildren(qrCanvas(out.value)); hint.textContent = `Kode ${out.value.length} karakter. Tunjukkan QR atau kirim kodenya, lalu pindai/tempel balasannya di langkah 2.`; inp.disabled = false; conn.disabled = false; scan.disabled = foto.disabled = false; cp.hidden = false; }
         catch (e) { hint.textContent = ''; say(e.message, 'err'); gen.disabled = false; }
       };
       conn.onclick = async () => {
         if (!hs || hs.applied) return;               // sebuah undangan hanya boleh menerima satu balasan
-        conn.disabled = true; scan.disabled = true;
+        conn.disabled = true; scan.disabled = foto.disabled = true;
         try { await applyAnswer(inp.value); hs.applied = true; inp.disabled = true; hint.textContent = ''; watchConn(hs.conn, say, showFail, 'Menyambungkan…'); }
-        catch (e) { say(friendly(e), 'err'); if (/wrong state/i.test(e.message)) showFail(); else { conn.disabled = false; scan.disabled = false; } }
+        catch (e) { say(friendly(e), 'err'); if (/wrong state/i.test(e.message)) showFail(); else { conn.disabled = false; scan.disabled = foto.disabled = false; } }
       };
       scan.onclick = async () => { const t = await scanQR(); if (t && !conn.disabled) { inp.value = t; conn.click(); } };
+      foto.onclick = async () => { const t = await photoQR(); if (t && !conn.disabled) { inp.value = t; conn.click(); } };
       body.append(el('div', { class: 'step' }, el('i', {}, '1'), 'Buat undangan dan kirim ke temanmu'), out, qr, el('div', { class: 'row' }, cp, gen),
-        el('div', { class: 'step' }, el('i', {}, '2'), 'Pindai atau tempel kode balasan darinya'), inp, el('div', { class: 'row' }, scan, conn), hint, status);
+        el('div', { class: 'step' }, el('i', {}, '2'), 'Pindai atau tempel kode balasan darinya'), inp, el('div', { class: 'row' }, scan, foto, conn), hint, status);
       inp.disabled = true;
     } else {
       const inp = el('textarea', { class: 'field', placeholder: 'Tempel kode undangan di sini' });
       const out = el('textarea', { class: 'field out', readonly: '', placeholder: 'Kode balasan akan muncul di sini' });
-      const mk = el('button', { class: 'Button smaller primary' }, 'Buat balasan'), scan = el('button', { class: 'Button smaller translucent' }, 'Pindai QR'), cp = copyBtn(() => out.value); cp.hidden = true;
+      const mk = el('button', { class: 'Button smaller primary' }, 'Buat balasan'), scan = el('button', { class: 'Button smaller translucent' }, 'Pindai QR'), foto = el('button', { class: 'Button smaller translucent' }, 'Foto QR'), cp = copyBtn(() => out.value); cp.hidden = true;
       mk.onclick = async () => {
-        mk.disabled = true; scan.disabled = true; hint.textContent = 'Membuat balasan… (maks. 5 detik)';
+        mk.disabled = true; scan.disabled = foto.disabled = true; hint.textContent = 'Membuat balasan… (maks. 5 detik)';
         try { out.value = await makeAnswer(inp.value); qr.replaceChildren(qrCanvas(out.value)); inp.disabled = true; cp.hidden = false; hint.textContent = 'Tunjukkan QR ini atau kirim kodenya ke temanmu. Koneksi terbentuk otomatis setelah ia memindai/menempelkannya.'; watchConn(hs.conn, say, showFail, 'Menunggu temanmu memindai/menempelkan balasan…', true); }
-        catch (e) { hint.textContent = ''; say(friendly(e), 'err'); mk.disabled = false; scan.disabled = false; }
+        catch (e) { hint.textContent = ''; say(friendly(e), 'err'); mk.disabled = false; scan.disabled = foto.disabled = false; }
       };
       scan.onclick = async () => { const t = await scanQR(); if (t && !mk.disabled) { inp.value = t; mk.click(); } };
-      body.append(el('div', { class: 'step' }, el('i', {}, '1'), 'Pindai atau tempel kode undangan'), inp, el('div', { class: 'row' }, scan, mk),
+      foto.onclick = async () => { const t = await photoQR(); if (t && !mk.disabled) { inp.value = t; mk.click(); } };
+      body.append(el('div', { class: 'step' }, el('i', {}, '1'), 'Pindai atau tempel kode undangan'), inp, el('div', { class: 'row' }, scan, foto, mk),
         el('div', { class: 'step' }, el('i', {}, '2'), 'Tunjukkan atau kirim balik kode balasan ini'), out, qr, el('div', { class: 'row' }, cp), hint, status);
     }
   }

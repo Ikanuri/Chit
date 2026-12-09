@@ -10,7 +10,7 @@ Tampilannya mengikuti [Telegram Web A](https://github.com/Ajaxy/telegram-tt): st
 
 - Chat peer-to-peer (WebRTC DataChannel), terenkripsi di jalur koneksinya (DTLS)
 - Panggilan suara dan video, dengan bisukan mikrofon dan matikan kamera
-- Pairing tanpa server: tukar **kode ringkas (±100 karakter)** atau **pindai QR**
+- Pairing tanpa server: tukar **kode ringkas (±100 karakter)**, **pindai QR** dengan kamera, atau **Foto QR** dengan kamera bawaan HP (tetap jalan offline dan dari file `content://`)
 - Antarmuka ala Telegram Web A: kolom kiri berbentuk pulau kaca, header melayang, balon pesan dengan ekor, riak (ripple) 700 ms, menu dan dialog beranimasi, transisi layar geser di HP, urutan chat yang bergeser halus, tombol gulir ke bawah dengan penghitung pesan baru, mode terang dan gelap
 - Animasi ketik per huruf di kolom pesan (huruf masuk dari skala 50%, huruf terhapus mengecil, kursor meluncur); otomatis kembali ke teks biasa untuk pesan multi-baris atau panjang
 - Centang terkirim/terbaca, indikator mengetik, badge pesan belum dibaca, pencarian chat, menu pesan (salin, hapus di perangkat ini)
@@ -30,7 +30,7 @@ Kalau koneksi putus, buka chat-nya lalu pilih **Sambungkan ulang**.
 
 - **Kedua pihak harus online bersamaan.** Tidak ada yang menyimpan pesan untuk yang sedang offline.
 - **Jaringan bisa menghalangi koneksi langsung.** Data seluler (CGNAT) dan jaringan kantor/kampus sering menggagalkannya. Tanpa server relay (TURN), tidak ada jalan keluar; Chit menampilkan status koneksi dan penyebab umumnya.
-- **Kamera dan mikrofon butuh konteks aman.** Buka lewat HTTPS (misalnya GitHub Pages) atau `http://localhost`. Halaman yang dibuka dari pengelola file Android (`content://`) tidak bisa memakai kamera.
+- **Kamera dan mikrofon butuh konteks aman.** Buka lewat HTTPS (misalnya GitHub Pages) atau `http://localhost`. Halaman yang dibuka dari pengelola file Android (`content://`) tidak bisa memakai kamera langsung atau call; untuk pairing, tombol **Foto QR** memakai kamera bawaan dan tetap bisa (belum diuji di HP sungguhan).
 - **Tab di latar belakang bisa ditangguhkan** oleh browser HP, sehingga koneksi atau panggilan terputus saat layar mati.
 - **Pindah jaringan memutus koneksi** (misalnya Wi-Fi ke data seluler); lakukan sambung ulang.
 - Untuk menemukan alamat publik, Chit memakai server STUN publik Google (`stun.l.google.com`). Server itu tidak menerima isi pesan. STUN dilewati saat browser mendeteksi tidak ada internet.
