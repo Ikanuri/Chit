@@ -376,16 +376,17 @@ function onData(conn, d) {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { document.title = 'Obrolan P2P'; if (cur) { markRead(cur); const c = chatOf(cur); if (c) { c.unread = 0; save(); renderList(); } } } });
 
 /* ---------- WebRTC & signaling manual ---------- */
-const RTC_CFG = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+// Tanpa internet (mode offline di jaringan lokal) STUN dilewati supaya kode langsung jadi.
+const rtcCfg = () => ({ iceServers: navigator.onLine ? [{ urls: 'stun:stun.l.google.com:19302' }] : [] });
 let hs = null;               // handshake yang sedang berlangsung
 function newConn() {
-  const pc = new RTCPeerConnection(RTC_CFG), c = { pc, dc: null, pid: null, open: false };
+  const pc = new RTCPeerConnection(rtcCfg()), c = { pc, dc: null, pid: null, open: false };
   pc.addEventListener('connectionstatechange', () => { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') dropConn(c); });
   return c;
 }
 function wireDC(c, dc) {
   c.dc = dc;
-  dc.onopen = () => { c.open = true; dc.send(JSON.stringify({ t: 'hello', pid: S.me.pid, name: S.me.name })); render(); };
+  dc.onopen = () => { c.open = true; clearTimeout(c.timer); dc.send(JSON.stringify({ t: 'hello', pid: S.me.pid, name: S.me.name })); render(); };
   dc.onclose = () => dropConn(c);
   dc.onmessage = e => { try { onData(c, JSON.parse(e.data)); } catch (_) {} };
 }
@@ -394,6 +395,24 @@ function dropConn(c) {
   if (c.pid && conns[c.pid] === c) { delete conns[c.pid]; if (was) toast((chatOf(c.pid)?.name || 'Lawan bicara') + ' terputus'); }
   render();
 }
+/* Status koneksi yang ramah dibaca + deteksi gagal menembus jaringan (NAT/CGNAT). */
+const ICE_TEXT = { new: 'Menunggu pihak lain…', checking: 'Memeriksa jalur jaringan…', connected: 'Jalur jaringan terbuka, menyiapkan chat…', completed: 'Jalur jaringan terbuka, menyiapkan chat…', disconnected: 'Koneksi terputus sementara…', failed: 'Gagal menembus jaringan', closed: 'Koneksi ditutup' };
+const FAIL_HELP = 'Tidak bisa tersambung langsung. Penyebab paling umum: salah satu perangkat memakai data seluler (CGNAT) atau jaringan kantor/kampus. Coba kedua perangkat di Wi-Fi yang sama, lalu ulangi dari awal.';
+function watchConn(c, say, onFail, waitText, passive) {
+  const pc = c.pc;
+  const upd = () => {
+    if (c.open) return;
+    const s = pc.iceConnectionState;
+    if (s === 'failed') { say(FAIL_HELP, 'err'); onFail(); return; }
+    // Sisi penerima hanya menunggu teman menempelkan balasan, jadi status ICE awalnya tidak berarti apa-apa baginya.
+    say(waitText && (passive || s === 'new') ? waitText : ICE_TEXT[s] || s, !passive && (s === 'connected' || s === 'completed') ? 'ok' : '');
+    // Penghitung waktu baru jalan setelah pemeriksaan dimulai, bukan saat menunggu teman menempel kode.
+    if (s === 'checking' && !c.timer) c.timer = setTimeout(() => { if (!c.open && overlay) { say('Belum tersambung setelah 20 detik. ' + FAIL_HELP, 'err'); onFail(); } }, 20000);
+  };
+  pc.addEventListener('iceconnectionstatechange', upd); upd();
+}
+const friendly = e => /wrong state/i.test(e.message) ? 'Kode balasan ini sudah pernah dipakai. Tekan "Mulai ulang" untuk membuat undangan baru.'
+  : /parse|SessionDescription|Invalid|fingerprint/i.test(e.message) ? 'Kode tidak cocok. Pastikan kode berasal dari undangan yang sama dan disalin utuh.' : e.message;
 const gathered = pc => new Promise(res => {
   if (pc.iceGatheringState === 'complete') return res();
   const done = () => { pc.removeEventListener('icegatheringstatechange', ck); res(); };
@@ -435,7 +454,7 @@ async function applyAnswer(code) {
 
 /* ---------- Modal ---------- */
 let overlay = null;
-function closeModal() { if (overlay) { if (hs && !hs.conn.open && hs.conn.pc.connectionState !== 'connected') { /* biarkan koneksi menggantung selesai sendiri */ } overlay.remove(); overlay = null; hs = null; } }
+function closeModal() { if (overlay) { overlay.remove(); overlay = null; hs = null; } }
 function modal(...kids) {
   closeModal();
   overlay = el('div', { class: 'overlay', onmousedown: e => { if (e.target === overlay) closeModal(); } }, el('div', { class: 'modal' }, kids));
@@ -447,34 +466,50 @@ function copyBtn(getText) {
 function openHandshake(reconnectPid) {
   let mode = 'create';
   const body = el('div'), segC = el('button', { class: 'on' }, 'Buat undangan'), segA = el('button', {}, 'Terima undangan');
-  const setMode = m => { mode = m; segC.classList.toggle('on', m === 'create'); segA.classList.toggle('on', m === 'accept'); hs = null; draw(); };
-  segC.onclick = () => setMode('create'); segA.onclick = () => setMode('accept');
   const status = el('div', { class: 'status' });
   const say = (t, c = '') => { status.className = 'status ' + c; status.textContent = t; };
+  const restart = el('button', { class: 'btn', hidden: '', onclick: () => { try { hs?.conn.pc.close(); } catch (_) {} openHandshake(reconnectPid); } }, 'Mulai ulang');
+  const showFail = () => { restart.hidden = false; };
+  const setMode = m => { if (hs && !hs.conn.open) { try { hs.conn.pc.close(); } catch (_) {} } mode = m; segC.classList.toggle('on', m === 'create'); segA.classList.toggle('on', m === 'accept'); hs = null; draw(); };
+  segC.onclick = () => setMode('create'); segA.onclick = () => setMode('accept');
   function draw() {
-    body.textContent = ''; say('');
+    body.textContent = ''; say(''); restart.hidden = true;
+    const hint = el('div', { class: 'status' });
     if (mode === 'create') {
       const out = el('textarea', { class: 'field out', readonly: '', placeholder: 'Kode undangan akan muncul di sini' });
       const inp = el('textarea', { class: 'field', placeholder: 'Tempel kode balasan di sini' });
       const gen = el('button', { class: 'btn fill' }, 'Buat kode'), conn = el('button', { class: 'btn fill', disabled: '' }, 'Sambungkan');
-      gen.onclick = async () => { gen.disabled = true; say('Membuat kode… (maks. 5 detik)'); try { out.value = await makeOffer(); say('Kirim kode ke temanmu, lalu tempel balasannya di langkah 2.'); inp.disabled = false; conn.disabled = false; cp.hidden = false; } catch (e) { say(e.message, 'err'); gen.disabled = false; } };
       const cp = copyBtn(() => out.value); cp.hidden = true;
-      conn.onclick = async () => { conn.disabled = true; try { await applyAnswer(inp.value); say('Menyambungkan…'); setTimeout(() => { if (overlay && hs && !hs.conn.open) say('Belum tersambung. Pastikan kode balasan benar dan keduanya online. Jaringan tertentu (CGNAT/kantor) bisa menghalangi koneksi langsung.', 'err'); conn.disabled = false; }, 15000); } catch (e) { say(e.message, 'err'); conn.disabled = false; } };
+      gen.onclick = async () => {
+        gen.disabled = true; hint.textContent = 'Membuat kode… (maks. 5 detik)';
+        try { out.value = await makeOffer(); hint.textContent = 'Kirim kode ke temanmu, lalu tempel balasannya di langkah 2.'; inp.disabled = false; conn.disabled = false; cp.hidden = false; }
+        catch (e) { hint.textContent = ''; say(e.message, 'err'); gen.disabled = false; }
+      };
+      conn.onclick = async () => {
+        if (!hs || hs.applied) return;               // sebuah undangan hanya boleh menerima satu balasan
+        conn.disabled = true;
+        try { await applyAnswer(inp.value); hs.applied = true; inp.disabled = true; hint.textContent = ''; watchConn(hs.conn, say, showFail, 'Menyambungkan…'); }
+        catch (e) { say(friendly(e), 'err'); if (/wrong state/i.test(e.message)) showFail(); else conn.disabled = false; }
+      };
       body.append(el('div', { class: 'step' }, el('i', {}, '1'), 'Buat undangan dan kirim ke temanmu'), out, el('div', { class: 'row' }, cp, gen),
-        el('div', { class: 'step' }, el('i', {}, '2'), 'Tempel kode balasan darinya'), inp, el('div', { class: 'row' }, conn), status);
+        el('div', { class: 'step' }, el('i', {}, '2'), 'Tempel kode balasan darinya'), inp, el('div', { class: 'row' }, conn), hint, status);
       inp.disabled = true;
     } else {
       const inp = el('textarea', { class: 'field', placeholder: 'Tempel kode undangan di sini' });
       const out = el('textarea', { class: 'field out', readonly: '', placeholder: 'Kode balasan akan muncul di sini' });
       const mk = el('button', { class: 'btn fill' }, 'Buat balasan'), cp = copyBtn(() => out.value); cp.hidden = true;
-      mk.onclick = async () => { mk.disabled = true; say('Membuat balasan… (maks. 5 detik)'); try { out.value = await makeAnswer(inp.value); cp.hidden = false; say('Kirim kode balasan ke temanmu. Koneksi terbentuk otomatis setelah ia menempelkannya.', 'ok'); } catch (e) { say(e.message, 'err'); mk.disabled = false; } };
+      mk.onclick = async () => {
+        mk.disabled = true; hint.textContent = 'Membuat balasan… (maks. 5 detik)';
+        try { out.value = await makeAnswer(inp.value); inp.disabled = true; cp.hidden = false; hint.textContent = 'Kirim kode balasan ini ke temanmu. Koneksi terbentuk otomatis setelah ia menempelkannya.'; watchConn(hs.conn, say, showFail, 'Menunggu temanmu menempelkan balasan…', true); }
+        catch (e) { hint.textContent = ''; say(friendly(e), 'err'); mk.disabled = false; }
+      };
       body.append(el('div', { class: 'step' }, el('i', {}, '1'), 'Tempel kode undangan'), inp, el('div', { class: 'row' }, mk),
-        el('div', { class: 'step' }, el('i', {}, '2'), 'Kirim kode balasan ini kembali'), out, el('div', { class: 'row' }, cp), status);
+        el('div', { class: 'step' }, el('i', {}, '2'), 'Kirim kode balasan ini kembali'), out, el('div', { class: 'row' }, cp), hint, status);
     }
   }
   modal(el('h2', {}, reconnectPid ? 'Sambungkan ulang' : 'Chat baru'),
     el('p', {}, 'Tanpa server: kedua pihak bertukar kode sekali lewat chat apa pun (WhatsApp, email, dll.), lalu pesan mengalir langsung antar perangkat.'),
-    el('div', { class: 'seg' }, segC, segA), body, el('div', { class: 'row' }, el('button', { class: 'btn', onclick: closeModal }, 'Tutup')));
+    el('div', { class: 'seg' }, segC, segA), body, el('div', { class: 'row' }, restart, el('button', { class: 'btn', onclick: closeModal }, 'Tutup')));
   draw();
 }
 
