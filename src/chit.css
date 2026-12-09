@@ -62,7 +62,7 @@ html.theme-dark{--chit-wall:linear-gradient(160deg,#0f0f0f 0%,#17141f 50%,#0f0f0
 @keyframes chit-pop{from{transform:translateX(-50%) scale(0)}}
 
 /* Toast */
-#toast{position:fixed;left:50%;top:calc(.75rem + env(safe-area-inset-top));transform:translate(-50%,-1.5rem);z-index:100;background:color-mix(in srgb,var(--color-toast-background,#202020) 85%,transparent);color:#fff;padding:.625rem 1.125rem;border-radius:1.5rem;font-size:.9375rem;opacity:0;pointer-events:none;transition:opacity .2s,transform .25s cubic-bezier(.33,1,.68,1);max-width:90vw;backdrop-filter:blur(1.25rem) saturate(180%)}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + var(--footer-h,0px) + 1rem);transform:translate(-50%,1.5rem);z-index:100;background:color-mix(in srgb,var(--color-toast-background,#202020) 85%,transparent);color:#fff;padding:.625rem 1.125rem;border-radius:1.5rem;font-size:.9375rem;opacity:0;pointer-events:none;transition:opacity .2s,transform .25s cubic-bezier(.33,1,.68,1);max-width:90vw;backdrop-filter:blur(1.25rem) saturate(180%)}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 
 /* Isi dialog jabat tangan */
@@ -110,3 +110,27 @@ textarea.field{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.75re
 @media (min-width:926px){#backBtn{display:none}}
 .Composer>.Button.send:disabled{opacity:.5}
 .Composer>.Button.send.ready{opacity:1;animation:grow-icon .3s ease-out}
+
+/* Animasi ketik per huruf (diadaptasi dari smooth_demo.html) */
+.sm-mir{position:absolute;pointer-events:none;overflow:hidden;white-space:pre;display:flex;align-items:flex-start;z-index:1;box-sizing:border-box;font-kerning:none;font-variant-ligatures:none}
+.sm-in{position:relative;white-space:pre;display:inline-block;will-change:transform}
+.sm-ch{display:inline-block;white-space:pre;will-change:transform,opacity;transform-origin:50% 60%}
+.sm-ghost{position:absolute;display:inline-block;white-space:pre;transform-origin:50% 60%}
+.sm-caret{position:absolute;left:0;width:2px;border-radius:1px;pointer-events:none;z-index:2;background:var(--color-primary);transition:transform 320ms cubic-bezier(.22,1,.36,1);animation:smBlink 1.06s steps(1) infinite}
+@keyframes smBlink{0%,55%{opacity:1}56%,100%{opacity:0}}
+.sm-caret.off{display:none}
+.sm-meas{position:absolute;visibility:hidden;white-space:pre;left:0;top:0;pointer-events:none;font-kerning:none;font-variant-ligatures:none}
+.sm-hide{color:transparent !important;-webkit-text-fill-color:transparent !important;caret-color:transparent !important;font-kerning:none !important;font-variant-ligatures:none !important}
+.input-scroller-content{position:relative}
+
+/* Bilah offline: teks dan tombol harus muat di layar sempit */
+.messaging-disabled-inner{gap:.75rem;flex-wrap:nowrap;justify-content:space-between;text-align:left}
+.messaging-disabled-inner>span{flex:1 1 auto;min-width:0;line-height:1.2;overflow-wrap:anywhere}
+.messaging-disabled-inner .Button{width:auto;flex:none;white-space:nowrap}
+#MiddleColumn .messaging-disabled{width:100%}
+/* Daftar pesan menyisakan ruang sebesar footer */
+#msgs.MessageList{padding-bottom:calc(var(--footer-h,4.5rem) + .5rem)}
+
+/* Kata panjang tanpa spasi (tautan, teks acak) tidak boleh keluar dari balon */
+.text-content{overflow-wrap:anywhere;word-break:break-word}
+.message-content{max-width:100%}

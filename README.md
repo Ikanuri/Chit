@@ -12,6 +12,7 @@ Tampilannya mengikuti [Telegram Web A](https://github.com/Ajaxy/telegram-tt): st
 - Panggilan suara dan video, dengan bisukan mikrofon dan matikan kamera
 - Pairing tanpa server: tukar **kode ringkas (±100 karakter)** atau **pindai QR**
 - Antarmuka ala Telegram Web A: kolom kiri berbentuk pulau kaca, header melayang, balon pesan dengan ekor, riak (ripple) 700 ms, menu dan dialog beranimasi, transisi layar geser di HP, urutan chat yang bergeser halus, tombol gulir ke bawah dengan penghitung pesan baru, mode terang dan gelap
+- Animasi ketik per huruf di kolom pesan (huruf masuk dari skala 50%, huruf terhapus mengecil, kursor meluncur); otomatis kembali ke teks biasa untuk pesan multi-baris atau panjang
 - Centang terkirim/terbaca, indikator mengetik, badge pesan belum dibaca, pencarian chat, menu pesan (salin, hapus di perangkat ini)
 - Riwayat tersimpan di perangkat (`localStorage`)
 - Satu file (`index.html`), tanpa dependensi saat berjalan; pembuat dan pembaca QR sudah tertanam sehingga bisa dipakai tanpa internet di jaringan lokal

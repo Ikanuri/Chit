@@ -161,6 +161,98 @@ function renderHeader() {
     el('div', { class: 'info' }, el('div', { class: 'title' }, el('h3', { class: 'fullName' }, c.name)), st));
 }
 
+/* ---------- Animasi ketik per huruf ----------
+   Diadaptasi dari smooth_demo.html milik pemilik repo (SmoothTextEditingController di aplikasi The POS):
+   huruf baru muncul dari skala 50% + transparan + turun 10% tinggi font, huruf yang dihapus mengecil + memudar,
+   huruf lain bergeser mulus, kursor ikut meluncur (320 ms easeOutQuint). Teks asli textarea tetap sumber
+   kebenaran (transparan); cermin hanya untuk tampilan. Cermin aktif selama teks satu baris, muat di lebar kolom
+   (maks. 48 karakter) dan bukan komposisi IME; selebihnya kolom memakai teks aslinya sehingga multi-baris tetap jalan. */
+function smoothInput(ta) {
+  if (ta.__sm || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  ta.__sm = true;
+  const DUR = 320, EASE = 'cubic-bezier(.22,1,.36,1)', MAXG = 48;
+  const desc = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+  const host = ta.parentNode;
+  const inner = el('span', { class: 'sm-in' }), mir = el('span', { class: 'sm-mir' }, inner);
+  const caret = el('span', { class: 'sm-caret off' }), meas = el('span', { class: 'sm-meas' });
+  host.append(mir, caret, meas); mir.style.display = 'none';
+  let chars = [], prev = '', on = false, composing = false, advFont = '', advCache = {};
+  const tx = n => { const v = getComputedStyle(n).translate; return !v || v === 'none' ? 0 : parseFloat(v) || 0; };
+  function adv(ch) {
+    const cs = getComputedStyle(ta);
+    if (cs.font !== advFont) { advFont = cs.font; advCache = {}; }
+    let w = advCache[ch];
+    if (w === undefined) { meas.style.font = cs.font; meas.style.letterSpacing = cs.letterSpacing; meas.textContent = ch; w = advCache[ch] = meas.getBoundingClientRect().width; }
+    return w;
+  }
+  const textW = (v, n = v.length) => { let w = 0; for (let i = 0; i < n && i < v.length; i++) w += adv(v[i]); return w; };
+  function contentW() { const cs = getComputedStyle(ta); return ta.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0); }
+  const fits = v => !v.includes('\n') && v.length <= MAXG && textW(v) <= contentW() - 2;
+  function place() {
+    const cs = getComputedStyle(ta);
+    const pl = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.borderLeftWidth) || 0), pt = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.borderTopWidth) || 0);
+    Object.assign(mir.style, { left: ta.offsetLeft + 'px', top: ta.offsetTop + 'px', width: ta.offsetWidth + 'px', height: ta.offsetHeight + 'px', font: cs.font, letterSpacing: cs.letterSpacing, paddingLeft: pl + 'px', paddingTop: pt + 'px', color: getComputedStyle(host).color });
+    const fs = parseFloat(cs.fontSize) || 16, lh = parseFloat(cs.lineHeight) || fs * 1.3, ch = Math.round(fs * 1.2);
+    Object.assign(caret.style, { height: ch + 'px', top: ta.offsetTop + pt + (lh - ch) / 2 + 'px', left: ta.offsetLeft + pl + 'px' });
+  }
+  const caretIndex = () => { try { return ta.selectionStart == null ? prev.length : ta.selectionStart; } catch (_) { return prev.length; } };
+  function updateCaret() {
+    let collapsed = true; try { collapsed = ta.selectionStart === ta.selectionEnd; } catch (_) {}
+    const show = on && document.activeElement === ta && collapsed;
+    caret.classList.toggle('off', !show);
+    if (show) caret.style.transform = 'translateX(' + textW(prev, Math.min(caretIndex(), prev.length)) + 'px)';
+  }
+  const mk = ch => el('span', { class: 'sm-ch' }, ch);
+  function fullRebuild(v) { inner.textContent = ''; chars = []; for (const c of v) { const n = mk(c); chars.push(n); inner.append(n); } prev = v; }
+  function activate(v) { on = true; ta.classList.add('sm-hide'); mir.style.display = ''; place(); fullRebuild(v); updateCaret(); }
+  function deactivate() { if (!on) return; on = false; ta.classList.remove('sm-hide'); mir.style.display = 'none'; caret.classList.add('off'); inner.textContent = ''; chars = []; prev = ''; }
+  function refresh() { const v = desc.get.call(ta); if (!composing && fits(v)) { if (!on) activate(v); else if (v !== prev) fullRebuild(v); } else deactivate(); updateCaret(); }
+
+  function animateDiff(prevV, curV) {
+    let a = 0; const minLen = Math.min(prevV.length, curV.length);
+    while (a < minLen && prevV[a] === curV[a]) a++;
+    let b = 0; while (b < minLen - a && prevV[prevV.length - 1 - b] === curV[curV.length - 1 - b]) b++;
+    const oldCh = chars.slice();
+    const oldLeft = oldCh.map(n => n.offsetLeft + tx(n));                       // posisi lama + geseran yang sedang berjalan
+    oldCh.forEach(n => { if (n.__flip) { n.__flip.cancel(); n.__flip = null; } });
+    const ghosts = oldCh.slice(a, prevV.length - b).map((g, i) => {
+      g.getAnimations().forEach(an => an.cancel());
+      g.className = 'sm-ghost'; g.style.width = ''; g.style.left = oldLeft[a + i] + 'px'; g.style.top = '0px';
+      g.style.height = inner.offsetHeight + 'px'; g.style.lineHeight = inner.offsetHeight + 'px';
+      return g;
+    });
+    const created = [], next = oldCh.slice(0, a);
+    for (let i = a; i < curV.length - b; i++) { const n = mk(curV[i]); n.style.width = '0px'; next.push(n); created.push(n); }
+    next.push(...oldCh.slice(prevV.length - b));
+    inner.textContent = ''; inner.append(...next, ...ghosts);
+    chars = next; prev = curV;
+    const fs = parseFloat(getComputedStyle(ta).fontSize) || 16, opt = { duration: DUR, easing: EASE, fill: 'both' };
+    created.forEach(n => {                                                     // huruf baru: lebar slot 0 -> lebar huruf, muncul dari skala 50%
+      const an = n.animate([{ width: '0px', opacity: 0, transform: `translateY(${fs * .1}px) scale(.5)` }, { width: adv(n.textContent) + 'px', opacity: 1, transform: 'none' }], opt);
+      an.onfinish = () => { n.style.width = ''; an.cancel(); };
+    });
+    const suf = oldCh.length - b;                                              // huruf di kanan titik edit bergeser mulus (FLIP)
+    for (let k = 0; k < b; k++) { const n = oldCh[suf + k], d = oldLeft[suf + k] - n.offsetLeft; if (Math.abs(d) > .5) n.__flip = n.animate([{ translate: d + 'px 0' }, { translate: '0 0' }], opt); }
+    ghosts.forEach(g => { const an = g.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateY(${fs * .1}px) scale(.5)` }], opt); an.onfinish = () => g.remove(); });
+  }
+  ta.addEventListener('input', e => {
+    const cur = desc.get.call(ta);
+    if (composing || e.isComposing || !fits(cur)) { deactivate(); return; }
+    if (!on) { activate(cur); return; }                                        // dari teks biasa: tanpa animasi
+    place(); if (cur !== prev) animateDiff(prev, cur);
+    updateCaret(); requestAnimationFrame(updateCaret);
+  });
+  ta.addEventListener('compositionstart', () => { composing = true; deactivate(); });
+  ta.addEventListener('compositionend', () => { composing = false; requestAnimationFrame(refresh); });
+  for (const t of ['focus', 'blur', 'keyup', 'click', 'select', 'mouseup', 'touchend']) ta.addEventListener(t, () => requestAnimationFrame(() => { place(); updateCaret(); }));
+  document.addEventListener('selectionchange', () => { if (document.activeElement === ta) updateCaret(); });
+  Object.defineProperty(ta, 'value', { get: () => desc.get.call(ta), set: v => { desc.set.call(ta, v); requestAnimationFrame(refresh); }, configurable: true });   // diubah lewat kode: sinkron tanpa animasi
+  if (window.ResizeObserver) new ResizeObserver(() => { place(); refresh(); }).observe(ta);
+  addEventListener('resize', () => { place(); updateCaret(); });
+  ta.__smPlace = place;
+  refresh(); setTimeout(refresh, 100);
+}
+
 /* ---------- Composer ---------- */
 function renderComposer() {
   const c = chatOf(cur), box = $('#composer'), off = $('#offline'); if (!c) return;
@@ -186,6 +278,7 @@ function renderComposer() {
   send.addEventListener('click', go);
   box.replaceChildren(el('div', { class: 'composer-wrapper' }, el('div', { class: 'message-input-wrapper' },
     el('div', { id: 'message-input-text' }, el('div', { class: 'input-scroller' }, el('div', { class: 'input-scroller-content' }, ta, ph))))), send);
+  smoothInput(ta);
 }
 
 /* ---------- Daftar pesan (berkunci: hanya pesan baru yang dianimasikan) ---------- */
@@ -715,6 +808,7 @@ function openMenu(anchor, items, alignRight, point, onClose) {
 function applyTheme() {
   document.documentElement.className = S.dark ? 'theme-dark' : 'theme-light';
   $('meta[name=theme-color]').content = S.dark ? '#212121' : '#ffffff';
+  requestAnimationFrame(() => $('#inp')?.__smPlace?.());
 }
 
 function askName(first) {
@@ -786,6 +880,9 @@ document.body.classList.toggle('is-android', /Android/.test(UA));
 const setVh = () => document.documentElement.style.setProperty('--vh', innerHeight * 0.01 + 'px');
 setVh(); addEventListener('resize', setVh);
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) document.body.classList.add('no-page-transitions', 'no-message-sending-animations', 'no-context-menu-animations', 'no-message-composer-animations');
+
+// Daftar pesan menyisakan ruang sebesar footer (composer atau bilah offline), yang tingginya bisa berubah
+if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--footer-h', $('#footer').offsetHeight + 'px')).observe($('#footer'));
 
 /* ---------- Mulai ---------- */
 applyTheme(); render();

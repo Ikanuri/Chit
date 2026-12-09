@@ -27,3 +27,7 @@
 - Lisensi: Apache License 2.0, <https://www.apache.org/licenses/LICENSE-2.0>
 - Sumber: <https://github.com/cozmo/jsQR>
 - Fungsi: membaca QR dari kamera atau foto (cadangan bila `BarcodeDetector` browser tidak tersedia).
+
+## Animasi ketik
+
+Fungsi `smoothInput` di `src/app.js` diadaptasi dari `smooth_demo.html` (SmoothTextEditingController di aplikasi The POS) milik pemilik repositori ini. Di dalam Chit, fungsi itu ikut dirilis dengan GPL-3.0-or-later seperti seluruh berkas lainnya; pemilik hak ciptanya tetap berhak memakai versi aslinya dengan lisensi lain.
