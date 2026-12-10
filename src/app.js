@@ -5,29 +5,7 @@
    mengetahui alamat publik; pesan tidak pernah lewat server mana pun.
    ======================================================================= */
 const $ = (s, r = document) => r.querySelector(s);
-const ICON = {
-  search: '<svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>',
-  'arrow-left': '<svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20z"/></svg>',
-  more: '<svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>',
-  close: '<svg viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>',
-  down: '<svg viewBox="0 0 24 24"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>',
-  copy: '<svg viewBox="0 0 24 24"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11z"/></svg>',
-  check: '<svg class="tick" viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>',
-  dcheck: '<svg class="tick" viewBox="0 0 24 24"><path d="M1.5 13.4 6 18l1.4-1.4-4.5-4.6zM22.6 5.6 21.2 4.2 11.5 14l-1.6-1.6L8.5 13.8 11.5 17zM17.8 5.6l-1.4-1.4-6.6 6.6 1.4 1.4z"/></svg>',
-  clock: '<svg class="tick" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm4.2 14.2L11 13V7h1.5v5.2l4.5 2.7z"/></svg>',
-  send: '<svg viewBox="0 0 24 24"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg>',
-  plus: '<svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 8v-2c0-2.7 5.3-4 8-4s8 1.3 8 4v2z"/></svg>',
-  moon: '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9c0-.5 0-.9-.1-1.4A5.5 5.5 0 0 1 13.4 3.1C12.9 3 12.5 3 12 3z"/></svg>',
-  'new-chat-filled': '<svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75z"/></svg>',
-  edit: '<svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75z"/></svg>',
-  info: '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2zm0-8h-2V7h2z"/></svg>',
-  link: '<svg viewBox="0 0 24 24"><path d="M3.9 12a3.1 3.1 0 0 1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7A3.1 3.1 0 0 1 3.9 12zM8 13h8v-2H8zm9-6h-4v1.9h4a3.1 3.1 0 0 1 0 6.2h-4V17h4a5 5 0 0 0 0-10z"/></svg>',
-  del: '<svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z"/></svg>',
-  phone: '<svg viewBox="0 0 24 24"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02z"/></svg>',
-  hangup: '<svg viewBox="0 0 24 24" style="transform:rotate(135deg)"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02z"/></svg>',
-  video: '<svg viewBox="0 0 24 24"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11z"/></svg>',
-  mic: '<svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/></svg>'
-};
+const ICON = CHIT_ICONS;   // ikon asli Telegram Web A (src/assets/icons), disisipkan oleh tools/build.py
 const GRADS = [['#ff885e','#ff516a'],['#ffcd6a','#ffa85c'],['#82b1ff','#665fff'],['#a0de7e','#54cb68'],['#53edd6','#28c9b7'],['#72d5fd','#2a9ef1'],['#e0a2f3','#d669ed']];
 
 /* ---------- Keadaan & penyimpanan ---------- */
@@ -122,11 +100,14 @@ function makeRow(c) {
   btn.append(...rowContent(c));
   return el('div', { class: 'ListItem Chat chat-item-clickable' + (isMobile() ? '' : ' has-ripple'), 'data-pid': c.pid }, btn);
 }
+const CHAT_H = 72;   // CHAT_HEIGHT_PX di Telegram Web A: baris diposisikan absolut dengan top = indeks * tinggi
 function renderList() {
-  const box = $('#chatlist');
+  const outer = $('#chatlist');
+  let box = outer.querySelector(':scope > .cl-inner');
+  if (!box) { box = el('div', { class: 'cl-inner', style: 'position:relative' }); outer.prepend(box); }
   const list = S.chats.filter(c => c.name.toLowerCase().includes(filter.toLowerCase()))
     .sort((a, b) => (b.msgs.at(-1)?.ts || b.created) - (a.msgs.at(-1)?.ts || a.created));
-  box.querySelector('.empty-list')?.remove();
+  outer.querySelector('.empty-list')?.remove();
   const before = new Map([...rowEls].map(([k, e]) => [k, e.getBoundingClientRect().top]));
   const keep = new Set(list.map(c => c.pid));
   for (const [k, e] of rowEls) if (!keep.has(k)) { e.remove(); rowEls.delete(k); }
@@ -135,10 +116,12 @@ function renderList() {
     if (!row) { row = makeRow(c); rowEls.set(c.pid, row); }
     else { const b = row.firstChild, rc = b.querySelector(':scope > .ripple-container'); b.replaceChildren(...(rc ? [rc] : []), ...rowContent(c)); }
     row.classList.toggle('selected', c.pid === cur);
+    row.style.top = i * CHAT_H + 'px';
     if (box.children[i] !== row) box.insertBefore(row, box.children[i] || null);
   });
+  box.style.height = list.length * CHAT_H + 'px';
   if (!list.length) {
-    box.append(el('div', { class: 'empty-list', style: 'white-space:pre-line' }, S.chats.length ? 'Tidak ditemukan.' : 'Belum ada chat.\nKetuk tombol pensil untuk menyambungkan dengan seseorang.'));
+    outer.append(el('div', { class: 'empty-list', style: 'white-space:pre-line' }, S.chats.length ? 'Tidak ditemukan.' : 'Belum ada chat.\nKetuk tombol pensil untuk menyambungkan dengan seseorang.'));
     return;
   }
   rowEls.forEach((e, k) => {            // FLIP: baris yang berpindah meluncur ke tempat barunya
@@ -266,10 +249,11 @@ function renderComposer() {
   if ($('#inp')) return;                  // jangan hancurkan input saat sedang mengetik
   const ta = el('textarea', { id: 'inp', class: 'form-control allow-selection', rows: 1, placeholder: ' ', enterkeyhint: 'send', 'aria-label': 'Pesan' });
   const ph = el('span', { class: 'placeholder-text', 'aria-hidden': 'true' }, 'Pesan');
+  const emo = el('button', { class: 'Button composer-action-button symbol-menu-button translucent round smaller has-ripple', type: 'button', 'aria-label': 'Emoji', title: 'Emoji' }, icon('smile'), mkRipple());
   const send = el('button', { class: 'Button send main-button default secondary round click-allowed has-ripple', id: 'sendBtn', type: 'button', 'aria-label': 'Kirim', disabled: '' }, icon('send', 'icon-new-send'), mkRipple());
   const grow = () => {
     ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 160) + 'px';
-    const has = !!ta.value.trim(); send.disabled = !has; send.classList.toggle('ready', has); ph.hidden = !!ta.value;
+    const has = !!ta.value.trim(); send.disabled = !has; send.classList.toggle('ready', has); ph.classList.toggle('hidden', !!ta.value);
   };
   let lastTyp = 0;
   ta.addEventListener('input', () => { grow(); if (Date.now() - lastTyp > 2500) { lastTyp = Date.now(); sendRaw(cur, { t: 'typing' }); } });
@@ -277,13 +261,15 @@ function renderComposer() {
   const go = () => { const v = ta.value.trim(); if (!v) return; sendText(v); ta.value = ''; grow(); ta.focus(); };
   send.addEventListener('click', go);
   box.replaceChildren(el('div', { class: 'composer-wrapper' }, el('div', { class: 'message-input-wrapper' },
-    el('div', { id: 'message-input-text' }, el('div', { class: 'input-scroller' }, el('div', { class: 'input-scroller-content' }, ta, ph))))), send);
+    el('div', { id: 'message-input-text' }, el('div', { class: 'input-scroller' }, el('div', { class: 'input-scroller-content' }, ta, ph))), el('div', { class: 'composer-action-buttons' }, emo))), send);
+  emo.addEventListener('click', () => openEmoji(emo, e => { ta.focus(); ta.setRangeText(e, ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input', { bubbles: true })); }));
   smoothInput(ta);
 }
 
 /* ---------- Daftar pesan (berkunci: hanya pesan baru yang dianimasikan) ---------- */
 const msgEls = new Map(), dayEls = new Map();
-let msgsFor = null;
+let msgsFor = null, unreadMark = null;   // unreadMark: { pid, id } pesan pertama yang belum dibaca saat chat dibuka
+const dividerEl = el('div', { class: 'unread-divider local-action-message' }, el('span', {}, 'Pesan belum dibaca'));
 const APPENDIX = own => {
   const path = own ? 'M6 17H0V0c.193 2.84.876 5.767 2.05 8.782.904 2.325 2.446 4.485 4.625 6.48A1 1 0 016 17z' : 'M3 17h6V0c-.193 2.84-.876 5.767-2.05 8.782-.904 2.325-2.446 4.485-4.625 6.48A1 1 0 003 17z';
   return `<svg width="9" height="20" class="svg-appendix"><defs><filter x="-50%" y="-14.7%" width="200%" height="141.2%" filterUnits="objectBoundingBox" id="messageAppendix${own ? 'O' : 'I'}"><feOffset dy="1" in="SourceAlpha" result="so"/><feGaussianBlur stdDeviation="1" in="so" result="sb"/><feColorMatrix values="0 0 0 0 0.0621962482 0 0 0 0 0.138574144 0 0 0 0 0.185037364 0 0 0 0.15 0" in="sb"/></filter></defs><g class="appendix-parts" fill="none" fill-rule="evenodd"><path d="${path}" fill="#000" filter="url(#messageAppendix${own ? 'O' : 'I'})"/><path d="${path}" fill="${own ? '#E1FFC7' : '#FFF'}" class="corner"/></g></svg>`;
@@ -318,13 +304,15 @@ function renderMsgs(stick = true) {
   const days = [];
   c.msgs.forEach((m, i) => { const d = fmtDay(m.ts); const g = days.at(-1); if (g && g.d === d) g.items.push(i); else days.push({ d, items: [i] }); });
   for (const [d, e] of dayEls) if (!days.some(x => x.d === d)) { e.remove(); dayEls.delete(d); }
-  let added = false;
+  let added = false, usedDivider = false;
   days.forEach((g, gi) => {
     let grp = dayEls.get(g.d);
     if (!grp) { grp = el('div', { class: 'message-date-group' }, el('div', { class: 'sticky-date' }, el('span', { class: 'sticky-date-text' }, g.d))); dayEls.set(g.d, grp); }
     if (wrap.children[gi] !== grp) wrap.insertBefore(grp, wrap.children[gi] || null);
-    g.items.forEach((idx, k) => {
+    let pos = 1;                                                              // anak ke-0 adalah tanggal
+    g.items.forEach((idx) => {
       const m = c.msgs[idx], p = c.msgs[idx - 1], n = c.msgs[idx + 1];
+      if (unreadMark && unreadMark.pid === cur && unreadMark.id === m.id) { if (grp.children[pos] !== dividerEl) grp.insertBefore(dividerEl, grp.children[pos] || null); pos++; usedDivider = true; }
       const first = !p || p.out !== m.out || fmtDay(p.ts) !== g.d, last = !n || n.out !== m.out || fmtDay(n.ts) !== g.d;
       let row = msgEls.get(m.id);
       if (!row) {
@@ -333,9 +321,11 @@ function renderMsgs(stick = true) {
         else { row.classList.add('is-just-added', 'just-mounted'); added = true; requestAnimationFrame(() => requestAnimationFrame(() => row.classList.add('open', 'shown'))); }
       }
       patchMsg(row, m, first, last);
-      if (grp.children[k + 1] !== row) grp.insertBefore(row, grp.children[k + 1] || null);
+      if (grp.children[pos] !== row) grp.insertBefore(row, grp.children[pos] || null);
+      pos++;
     });
   });
+  if (!usedDivider) dividerEl.remove();
   wrap.querySelectorAll('.last-in-list').forEach(e => e.classList.remove('last-in-list'));
   wrap.querySelector('.message-date-group:last-child > .Message:last-child')?.classList.add('last-in-list');
   if (stick || near) { sc.style.scrollBehavior = fresh ? 'auto' : 'smooth'; sc.scrollTop = sc.scrollHeight; if (fresh) sc.style.scrollBehavior = ''; }
@@ -370,10 +360,13 @@ function openChat(pid) {
   const switching = cur !== pid;
   cur = pid; const c = chatOf(pid); c.unread = 0; downUnread = 0;
   if (switching) { $('#composer').replaceChildren(); msgsFor = null; }
+  const firstUnread = c.msgs.find(m => !m.out && !m.seen);
+  if (switching) unreadMark = firstUnread ? { pid, id: firstUnread.id } : null;
   render(); renderMsgs(true); markRead(pid); save();
+  if (switching) { const l = $('#msgs'); l.classList.remove('chit-fade'); void l.offsetWidth; l.classList.add('chit-fade'); }   // pudar saat berganti chat
   if (!matchMedia('(pointer:coarse)').matches) $('#inp')?.focus();
 }
-function closeChat() { cur = null; msgsFor = null; render(); }
+function closeChat() { cur = null; msgsFor = null; unreadMark = null; render(); }
 function markRead(pid) {
   const c = chatOf(pid); if (!c) return;
   const ids = c.msgs.filter(m => !m.out && !m.seen).map(m => { m.seen = true; return m.id; });
@@ -842,8 +835,22 @@ function openMenu(anchor, items, alignRight, point, onClose) {
   menuEl = { root, bubble, onClose };
 }
 
+/* Panel emoji sederhana (Chit tidak membawa pemilih emoji Telegram) */
+const EMOJI = '😀😁😂🤣😊😍😘😎🤔😅😭😡👍👎👏🙏💪🎉🔥✨❤️💔😴🤗😇🙄😬😱🤝👌✌️🙌🥳🤩😢😋😜🤪🧐🥰😏👀💯✅❌⭐🌹☕🍕🎂🚀'.match(/\p{Extended_Pictographic}(?:️)?/gu);
+function openEmoji(anchor, onPick) {
+  closeMenu();
+  const bubble = el('div', { class: 'bubble menu-container custom-scroll emoji-panel', role: 'menu' }, el('div', { class: 'emoji-grid' }, EMOJI.map(e => el('button', { class: 'emoji-btn', type: 'button', onclick: () => { closeMenu(); onPick(e); } }, e))));
+  const root = el('div', { class: 'Menu compact in-portal' }, el('div', { class: 'backdrop', onmousedown: ev => { ev.stopPropagation(); closeMenu(); } }), bubble);
+  const r = anchor.getBoundingClientRect();
+  root.style.cssText = `position:fixed;left:${r.right}px;top:${r.top - 8}px;width:0;height:0;`;
+  bubble.classList.add('bottom', 'right'); bubble.style.transformOrigin = 'bottom right';
+  $('#portal').append(root);
+  requestAnimationFrame(() => requestAnimationFrame(() => bubble.classList.add('open')));
+  menuEl = { root, bubble };
+}
+
 function applyTheme() {
-  document.documentElement.className = S.dark ? 'theme-dark' : 'theme-light';
+  document.documentElement.className = (S.dark ? 'theme-dark' : 'theme-light') + (document.documentElement.classList.contains('has-pattern') ? ' has-pattern' : '');
   $('meta[name=theme-color]').content = S.dark ? '#212121' : '#ffffff';
   requestAnimationFrame(() => $('#inp')?.__smPlace?.());
 }
@@ -918,6 +925,24 @@ const setVh = () => document.documentElement.style.setProperty('--vh', innerHeig
 setVh(); addEventListener('resize', setVh);
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) document.body.classList.add('no-page-transitions', 'no-message-sending-animations', 'no-context-menu-animations', 'no-message-composer-animations');
 
+// Variabel CSS yang di Telegram Web A diisi JavaScript saat berjalan
+{
+  const rs = document.documentElement.style;
+  rs.setProperty('--message-text-size', '16px'); rs.setProperty('--composer-text-size', '16px'); rs.setProperty('--message-meta-height', '20px');
+  document.documentElement.dataset.messageTextSize = '16';
+  const probe = el('div', { style: 'overflow:scroll;width:100px;height:100px;position:absolute;top:-9999px' }); document.body.append(probe);
+  rs.setProperty('--scrollbar-width', (probe.offsetWidth - probe.clientWidth) + 'px'); probe.remove();
+}
+// Pola latar (pattern.svg) dikompres di dalam berkas; diurai sekali saat mulai. Tanpa DecompressionStream latar tetap berupa gradasi.
+(async () => {
+  try {
+    if (!window.DecompressionStream) return;
+    const bin = Uint8Array.from(atob(CHIT_PATTERN_GZ), c => c.charCodeAt(0));
+    const svg = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).blob();
+    document.documentElement.style.setProperty('--chit-pattern', 'url("' + URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })) + '")');
+    document.documentElement.classList.add('has-pattern');
+  } catch (_) {}
+})();
 // Daftar pesan menyisakan ruang sebesar footer (composer atau bilah offline), yang tingginya bisa berubah
 if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--footer-h', $('#footer').offsetHeight + 'px')).observe($('#footer'));
 

@@ -9,11 +9,17 @@
 .MessageOutgoingStatus.is-read{color:var(--color-text-meta-colored)}
 .MessageOutgoingStatus .icon{font-size:1.1875rem}
 
-/* Latar chat: gradasi lembut + pola titik (aset latar Telegram tidak ikut disalin) */
-:root{--chit-wall:linear-gradient(160deg,#dfe9c9 0%,#c9dfc0 35%,#cfe3d4 70%,#d6e6cd 100%);--chit-dots:rgba(70,110,60,.07)}
-html.theme-dark{--chit-wall:linear-gradient(160deg,#0f0f0f 0%,#17141f 50%,#0f0f0f 100%);--chit-dots:rgba(255,255,255,.035)}
-#MiddleColumn{background:var(--chit-wall);isolation:isolate}
-#MiddleColumn::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:radial-gradient(var(--chit-dots) 1.5px,transparent 1.6px),radial-gradient(var(--chit-dots) 1px,transparent 1.1px);background-size:28px 28px,17px 17px;background-position:0 0,9px 11px}
+/* Latar belakang: satu lapisan penuh layar di belakang kedua kolom, seperti Telegram Web A.
+   Terang: gradasi 4 warna + pola berwarna (soft-light, 50%). Gelap: dasar hitam dilubangi pola sehingga gradasi tampak lewat doodle. */
+#wallpaper{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background-color:#bdcd8c;transition:background-color .3s cubic-bezier(.37,0,.63,1)}
+#wallpaper::before,#wallpaper::after{content:"";position:absolute;top:0;right:0;left:0}
+#wallpaper::before{bottom:0;background:var(--chit-grad-light) 0 0/100% 100%}
+#wallpaper::after{display:none;height:max(500px,100%);background-color:#4A8E3A8C;opacity:.5;mix-blend-mode:soft-light;-webkit-mask:var(--chit-pattern) min(0px,50%) 0/auto 100% repeat-x;mask:var(--chit-pattern) min(0px,50%) 0/auto 100% repeat-x}
+.has-pattern #wallpaper::after{display:block}
+html.theme-dark #wallpaper{background-color:#000}
+html.theme-dark #wallpaper::before{background-image:var(--chit-grad-dark);opacity:.5}
+html.theme-dark #wallpaper::after{background-color:#000;opacity:1;mix-blend-mode:normal;-webkit-mask:linear-gradient(#000 0 0),var(--chit-pattern) min(0px,50%) 0/auto 100% repeat-x;mask:linear-gradient(#000 0 0),var(--chit-pattern) min(0px,50%) 0/auto 100% repeat-x;-webkit-mask-composite:xor;mask-composite:exclude}
+#MiddleColumn{isolation:isolate}
 .messages-layout{position:relative;display:flex;flex-direction:column;height:100%;min-height:0}
 .messages-layout>.Transition{flex:1;min-height:0}
 .MessageList.with-default-bg{background:none}
@@ -31,7 +37,7 @@ html.theme-dark{--chit-wall:linear-gradient(160deg,#0f0f0f 0%,#17141f 50%,#0f0f0
 @media (max-width:925px){#empty{display:none}}
 
 /* Header: status ketik dengan titik bergerak */
-.ChatInfo{display:flex;align-items:center;gap:.75rem;min-width:0}
+.ChatInfo{display:flex;align-items:center;min-width:0}
 .status.typing{color:var(--color-primary)}
 .status.typing .dots{display:inline-flex;gap:2px;margin-left:3px;vertical-align:middle}
 .status.typing .dots i{width:3px;height:3px;border-radius:50%;background:currentColor;animation:chit-dot 1.2s infinite ease-in-out}
@@ -43,13 +49,14 @@ html.theme-dark{--chit-wall:linear-gradient(160deg,#0f0f0f 0%,#17141f 50%,#0f0f0
 /* Composer sederhana (textarea, bukan contenteditable seperti aslinya) */
 #message-input-text{position:relative;flex:1;min-width:0;padding:0 1rem}
 #message-input-text .input-scroller{margin:0 !important;padding:0 !important}
-#message-input-text #inp{padding:.8125rem 0 !important;min-height:3rem}
-#message-input-text .placeholder-text{top:.8125rem;left:1rem}
-#MiddleColumn .middle-column-footer:not(.no-composer){padding-bottom:calc(.5rem + env(safe-area-inset-bottom)) !important}
+#message-input-text #inp{padding:.5rem 0 !important;min-height:2.5rem}
+#message-input-text .placeholder-text{top:.5rem;left:1rem}
+#MiddleColumn .middle-column-footer:not(.no-composer){padding-bottom:calc(1rem + env(safe-area-inset-bottom)) !important}
 :root{--composer-height:3rem}
 .input-scroller-content{position:relative;display:flex}
 #inp{display:block;width:100%;border:0;outline:0;background:transparent;color:var(--color-text);font:inherit;line-height:1.3125;resize:none;max-height:10rem;overflow-y:auto;padding:0}
-.placeholder-text{position:absolute;left:1rem;top:0;pointer-events:none;color:var(--color-text-secondary);opacity:.8}
+.placeholder-text{position:absolute;left:1rem;top:0;pointer-events:none;color:var(--color-text-secondary);opacity:.8;transition:opacity .15s}
+.placeholder-text.hidden{opacity:0}
 .messaging-disabled-inner{display:flex;align-items:center;justify-content:center;gap:1rem;padding:.5rem 1rem;color:var(--color-text-secondary)}
 .Button.send:disabled{cursor:default}
 
@@ -129,7 +136,8 @@ textarea.field{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.75re
 .messaging-disabled-inner .Button{width:auto;flex:none;white-space:nowrap}
 #MiddleColumn .messaging-disabled{width:100%}
 /* Daftar pesan menyisakan ruang sebesar footer */
-#msgs.MessageList{padding-bottom:calc(var(--footer-h,4.5rem) + .5rem)}
+#msgs.MessageList{padding-bottom:0}
+.messages-container{min-height:100%;box-sizing:border-box;padding-bottom:var(--footer-h,4rem);display:flex;flex-direction:column;justify-content:flex-end}
 
 /* Kata panjang tanpa spasi (tautan, teks acak) tidak boleh keluar dari balon */
 .text-content{overflow-wrap:anywhere;word-break:break-word}
@@ -140,3 +148,17 @@ textarea.field{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.75re
 /* Toast tidak boleh menutupi tombol Batal di bagian bawah pemindai */
 .is-scanning #toast{bottom:auto;top:calc(.75rem + env(safe-area-inset-top));transform:translate(-50%,-1.5rem)}
 .is-scanning #toast.show{transform:translate(-50%,0)}
+
+/* Menu: memudar bersama membesar (di aslinya bubble memakai transisi opacity) */
+.Menu .bubble{opacity:0}.Menu .bubble.open{opacity:1}
+/* Pergantian chat: daftar pesan memudar masuk */
+@keyframes chit-fade{from{opacity:0}to{opacity:1}}
+.chit-fade{animation:chit-fade .15s ease}
+/* Panel emoji */
+.emoji-grid{display:grid;grid-template-columns:repeat(8,2.25rem);gap:.125rem;padding:.5rem}
+.emoji-btn{width:2.25rem;height:2.25rem;border:0;background:none;border-radius:.5rem;font-size:1.375rem;line-height:1;cursor:pointer}
+.emoji-btn:hover{background:var(--color-interactive-element-hover)}
+.emoji-panel{padding:0 !important}
+@media (max-width:420px){.emoji-grid{grid-template-columns:repeat(7,2.25rem)}}
+.MiddleHeader .header-tools{gap:.125rem;padding:0 .25rem}
+html.theme-dark{--color-text-secondary-rgb:170,170,170}

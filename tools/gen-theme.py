@@ -36,8 +36,8 @@ for row in sec.split('\n'):
                 light[n], dark[n] = l, d
 
 light['--pattern-color'], dark['--pattern-color'] = '#4A8E3A8C', '#48576166'
-# Latar tanggal/layanan pada wallpaper bawaan: warna pola yang sama
-light['--action-message-bg'], dark['--action-message-bg'] = '#4A8E3A8C', '#48576166'
+# Latar pil tanggal/layanan pada wallpaper bawaan (nilai yang dihitung aplikasi asli dari wallpaper)
+light['--action-message-bg'], dark['--action-message-bg'] = '#6aa15ad9', '#272727d9'
 
 dump = lambda d: ''.join(f'{k}:{v};' for k, v in sorted(d.items()))
 css = ('/* Variabel tema bawaan Telegram Web A (themes.json + DESIGN.md), GPL-3.0-or-later. Dihasilkan oleh tools/gen-theme.py */\n'

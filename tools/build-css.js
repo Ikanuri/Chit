@@ -15,6 +15,9 @@ const fs = require('fs');
 const path = require('path');
 const sass = require('sass');
 const postcss = require('postcss');
+const autoprefixer = require('autoprefixer');
+const smoothCornersModule = require('postcss-smooth-corners');
+const smoothCorners = smoothCornersModule.default || smoothCornersModule;
 
 const upstream = process.argv[2];
 if (!upstream) { console.error('Beri path ke checkout telegram-tt'); process.exit(1); }
@@ -91,6 +94,12 @@ root.walkAtRules(/keyframes$/, r => { if (!names.has(r.params)) r.remove(); });
 root.walkComments(c => c.remove());
 
 const header = '/* Bagian dari Telegram Web A (https://github.com/Ajaxy/telegram-tt), Hak cipta Alexander Zinchuk,\n * GPL-3.0-or-later. Dikompilasi dari SCSS lalu dipangkas oleh tools/build-css.js. Lihat LICENSE. */\n';
-const out = header + root.toString().replace(/\n{2,}/g, '\n');
-fs.writeFileSync(path.join(SRC, 'upstream.css'), out);
-console.log('src/upstream.css', (out.length / 1024).toFixed(0) + ' KB');
+// Tahap PostCSS yang sama dengan build aslinya (postcss.config.ts): radius squircle dan prefiks vendor (Safari/iOS).
+postcss([
+  smoothCorners({ props: /^--border-radius-(modal|island|menu|list-item|forum-avatar)$/ }),
+  autoprefixer({ overrideBrowserslist: ['last 2 Chrome versions', 'last 2 Firefox versions', 'iOS >= 14', 'Safari >= 14', 'Android >= 9'] }),
+]).process(root.toString(), { from: undefined }).then(res => {
+  const out = header + res.css.replace(/\n{2,}/g, '\n');
+  fs.writeFileSync(path.join(SRC, 'upstream.css'), out);
+  console.log('src/upstream.css', (out.length / 1024).toFixed(0) + ' KB');
+});

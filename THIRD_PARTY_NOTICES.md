@@ -11,7 +11,9 @@
   - stylesheet SCSS komponen (ripple, tombol, daftar chat, header, balon pesan, menu, dialog, pencarian, composer, transisi, kolom utama), dikompilasi lalu dipangkas menjadi `src/upstream.css`;
   - variabel tema terang/gelap dari `src/styles/themes.json` dan `DESIGN.md`, menjadi `src/theme.css`;
   - struktur markup dan nama kelas komponen tersebut, serta bentuk SVG ekor balon pesan (`MessageAppendix`).
-- Yang tidak dipakai: logika aplikasi, kerangka Teact, kode MTProto, font ikon, aset gambar, dan nama atau logo Telegram.
+- Yang ikut disalin (GPL-3.0-or-later): 23 ikon SVG, `pattern.svg` (pola latar), dua gambar gradasi latar.
+- Font: Roboto 400/500 (Apache-2.0) dan Nunito 800 (SIL OFL 1.1), subset latin.
+- Yang tidak dipakai: logika aplikasi, kerangka Teact, kode MTProto, font ikon bawaan, dan nama atau logo Telegram.
 - Chit bukan produk Telegram dan tidak berafiliasi dengannya.
 
 ## qrcode-generator 2.0.4

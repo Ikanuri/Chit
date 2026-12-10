@@ -51,7 +51,8 @@
     cursor: help;
     border-bottom: 0;
     text-decoration: underline;
-    text-decoration: underline dotted;
+    -webkit-text-decoration: underline dotted;
+            text-decoration: underline dotted;
   }
   address {
     margin-bottom: 1rem;
@@ -469,9 +470,21 @@
     --border-radius-button: 1.75rem;
     --border-radius-button-tiny: 1.125rem;
     --border-radius-modal: 2rem;
+    @supports (corner-shape:squircle) {
+    --border-radius-modal: 3.43rem;
+    }
     --border-radius-menu: 1rem;
+    @supports (corner-shape:squircle) {
+    --border-radius-menu: 1.715rem;
+    }
     --border-radius-list-item: 1rem;
+    @supports (corner-shape:squircle) {
+    --border-radius-list-item: 1.715rem;
+    }
     --border-radius-island: 1.5rem;
+    @supports (corner-shape:squircle) {
+    --border-radius-island: 2.573rem;
+    }
     --border-radius-pane: 1.5rem;
     --shadow-island: 0 1px 4px 0 #0000000D;
     --shadow-pane: 0 1px 5px -1px rgba(0, 0, 0, 0.21);
@@ -496,6 +509,9 @@
     --border-radius-messages: 0.9375rem;
     --border-radius-messages-small: 0.375rem;
     --border-radius-forum-avatar: 33.3333%;
+    @supports (corner-shape:squircle) {
+    --border-radius-forum-avatar: 57.167%;
+    }
     --messages-container-width: 47.5rem;
     --right-column-width: 26.5rem;
     --right-column-padding: 1rem;
@@ -619,7 +635,7 @@
       inset 0 -0.625rem 0.75rem -0.625rem color-mix(in srgb, color-mix(in srgb, var(--color-glass-reflection) var(--glass-light-strength), transparent) 70%, transparent),
       inset 0 0 0 1px color-mix(in srgb, var(--color-glass-rim) var(--glass-light-strength), transparent);
   }
-  @supports not (backdrop-filter: blur(0)) {
+  @supports not ((-webkit-backdrop-filter: blur(0)) or (backdrop-filter: blur(0))) {
     :root body {
       --glass-tint: 100%;
       --glass-filter: none;
@@ -707,6 +723,10 @@
 :where(#LeftColumn, #RightColumn) .form-control:disabled {
   background-color: var(--color-background) !important;
 }
+.form-control:-webkit-autofill {
+  box-shadow: inset 0 0 0 10rem var(--color-background);
+  -webkit-text-fill-color: var(--color-text);
+}
 .form-control:autofill, .form-control:-webkit-autofill-strong-password, .form-control:-webkit-autofill-strong-password-viewable, .form-control:-webkit-autofill-and-obscured {
   box-shadow: inset 0 0 0 10rem var(--color-background);
   -webkit-text-fill-color: var(--color-text);
@@ -779,7 +799,7 @@ textarea.form-control {
 .chat-list {
   padding-inline-end: max(0.5rem - var(--scrollbar-width), 0px);
 }
-@supports (backdrop-filter: blur(0)) {
+@supports ((-webkit-backdrop-filter: blur(0)) or (backdrop-filter: blur(0))) {
   :where(body:not(.no-glass-effect)) #LeftColumn .chat-list {
     --color-chat-hover: var(--color-interactive-element-hover);
     --color-item-active: var(--color-interactive-element-active);
@@ -948,7 +968,8 @@ body.is-ios .chat-list .ListItem::after, body.is-android .chat-list .ListItem::a
     border-radius: 0 !important;
     background: none !important;
     box-shadow: none !important;
-    mask-image: none !important;
+    -webkit-mask-image: none !important;
+            mask-image: none !important;
   }
   .MiddleHeader {
     margin-bottom: 0.5rem !important;
@@ -985,9 +1006,11 @@ body.is-ios .chat-list .ListItem::after, body.is-android .chat-list .ListItem::a
     color: #000 !important;
     background: none !important;
   }
+  .local-action-message,
   .empty {
     color: #555 !important;
   }
+  .local-action-message > span,
   .empty > span {
     color: inherit !important;
     background: none !important;
@@ -1012,7 +1035,8 @@ body.is-ios .chat-list .ListItem::after, body.is-android .chat-list .ListItem::a
     border-color: #555 !important;
   }
   .MessageMeta {
-    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
   }
   .Message .Button {
     border: 1px solid #bbb !important;
@@ -1030,7 +1054,8 @@ body {
   --font-family-rounded: "Nunito", "Roboto", "Helvetica Neue", sans-serif;
   --font-family-condensed: "Roboto Condensed", "Roboto", "Helvetica Neue", sans-serif;
   --font-weight-semibold: 500;
-  user-select: none;
+  -webkit-user-select: none;
+          user-select: none;
   overflow: hidden;
   overscroll-behavior: none;
   width: 100%;
@@ -1109,7 +1134,8 @@ body.no-page-transitions {
   background-color: var(--color-text-selection);
 }
 .allow-selection {
-  user-select: text;
+  -webkit-user-select: text;
+          user-select: text;
 }
 .clearfix::after {
   content: "";
@@ -1349,6 +1375,9 @@ body.no-page-transitions .ripple-container {
   }
   .Button.round .icon {
     font-size: 1.5rem;
+  }
+  .Button .emoji {
+    vertical-align: -3px;
   }
   .Button.text {
     --button-background-color: transparent;
@@ -1631,7 +1660,7 @@ body.is-ios .ListItem.chat-item-clickable .last-message, body.is-macos .ListItem
   :where(body.no-glass-effect) .MenuItem.compact:hover, :where(body.no-glass-effect) .MenuItem.compact:focus, :where(body.no-glass-effect) .MenuItem.compact:active {
     background: var(--color-background-compact-menu-hover);
   }
-  @supports not (backdrop-filter: blur(0)) {
+  @supports not ((-webkit-backdrop-filter: blur(0)) or (backdrop-filter: blur(0))) {
     .MenuItem.compact:hover, .MenuItem.compact:focus, .MenuItem.compact:active {
       background: var(--color-background-compact-menu-hover);
     }
@@ -1688,7 +1717,7 @@ body.is-ios .ListItem.chat-item-clickable .last-message, body.is-macos .ListItem
   --offset-x: 0;
   --animation-start-scale: 0.85;
 }
-@supports (backdrop-filter: blur(0)) {
+@supports ((-webkit-backdrop-filter: blur(0)) or (backdrop-filter: blur(0))) {
   :where(body:not(.no-glass-effect)) .Menu .bubble {
     --color-chat-hover: var(--color-interactive-element-hover);
     --color-item-active: var(--color-interactive-element-active);
@@ -1710,18 +1739,21 @@ body.is-ios .ListItem.chat-item-clickable .last-message, body.is-macos .ListItem
   transition: opacity 150ms cubic-bezier(0.2, 0, 0.2, 1), transform 150ms cubic-bezier(0.2, 0, 0.2, 1) !important;
   corner-shape: squircle;
   background: var(--color-background-compact-menu);
-  backdrop-filter: blur(1.25rem) saturate(180%);
+  -webkit-backdrop-filter: blur(1.25rem) saturate(180%);
+          backdrop-filter: blur(1.25rem) saturate(180%);
   box-shadow: var(--shadow-glass-light), var(--shadow-glass);
 }
 :where(body.no-glass-effect) .Menu .bubble {
-  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+          backdrop-filter: blur(10px);
 }
-@supports not (backdrop-filter: blur(0)) {
+@supports not ((-webkit-backdrop-filter: blur(0)) or (backdrop-filter: blur(0))) {
   .Menu .bubble {
-    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+            backdrop-filter: blur(10px);
   }
 }
-@supports not (backdrop-filter: blur(0)) {
+@supports not ((-webkit-backdrop-filter: blur(0)) or (backdrop-filter: blur(0))) {
   .Menu .bubble {
     background: var(--color-background);
   }
@@ -1768,19 +1800,21 @@ body.no-context-menu-animations .Menu .bubble {
 :where(body.no-glass-effect) .Menu .footer {
   background: var(--color-chat-hover);
 }
-@supports not (backdrop-filter: blur(0)) {
+@supports not ((-webkit-backdrop-filter: blur(0)) or (backdrop-filter: blur(0))) {
   .Menu .footer {
     background: var(--color-chat-hover);
   }
 }
 :where(body.no-glass-effect) .Menu:where(:not(.compact)) > .bubble {
   background: var(--color-background);
-  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+          backdrop-filter: none;
 }
-@supports not (backdrop-filter: blur(0)) {
+@supports not ((-webkit-backdrop-filter: blur(0)) or (backdrop-filter: blur(0))) {
   .Menu:where(:not(.compact)) > .bubble {
     background: var(--color-background);
-    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+            backdrop-filter: none;
   }
 }
 .Menu.compact .bubble {
@@ -1836,7 +1870,7 @@ body.no-context-menu-animations .Menu .bubble {
     --color-island: color-mix(in srgb, var(--color-background) var(--modal-glass-tint), transparent);
     --shadow-island: var(--shadow-glass-edge), 0 1px 4px 0 #0000000D;
   }
-  @supports (backdrop-filter: blur(0)) {
+  @supports ((-webkit-backdrop-filter: blur(0)) or (backdrop-filter: blur(0))) {
     :where(body:not(.no-glass-effect)) .Modal .modal-dialog {
       --color-chat-hover: var(--color-interactive-element-hover);
       --color-item-hover: var(--color-interactive-element-hover);
@@ -1864,7 +1898,8 @@ body.no-context-menu-animations .Menu .bubble {
     inset: 0;
     border-radius: inherit;
     background-color: color-mix(in srgb, var(--modal-surface-color) var(--modal-glass-tint), transparent);
-    backdrop-filter: var(--glass-filter);
+    -webkit-backdrop-filter: var(--glass-filter);
+            backdrop-filter: var(--glass-filter);
     box-shadow: var(--shadow-glass-light);
     corner-shape: inherit;
   }
@@ -2074,7 +2109,8 @@ body.no-page-transitions .Switcher .widget:active:after {
   --radius: 50%;
   --_size: 0px;
   --_font-size: max(calc(var(--_size) / 2 - 4px), 0.5rem);
-  user-select: none;
+  -webkit-user-select: none;
+          user-select: none;
   position: relative;
   display: flex;
   flex: none;
@@ -2090,6 +2126,10 @@ body.no-page-transitions .Switcher .widget:active:after {
 }
 .Avatar.no-photo {
   font-family: var(--font-family-rounded);
+}
+.Avatar .emoji {
+  width: var(--_font-size);
+  height: var(--_font-size);
 }
 .Avatar .letters {
   text-box: trim-both cap alphabetic;
@@ -2182,30 +2222,31 @@ body.is-ios .LastMessageMeta .MessageOutgoingStatus {
   inset: 0;
   border-radius: inherit;
   background-color: color-mix(in srgb, var(--left-column-surface-color) var(--left-column-glass-tint), transparent);
-  backdrop-filter: var(--glass-filter);
+  -webkit-backdrop-filter: var(--glass-filter);
+          backdrop-filter: var(--glass-filter);
   box-shadow: var(--shadow-glass-light);
   corner-shape: inherit;
 }
 #LeftColumn {
   corner-shape: squircle;
 }
-@supports (backdrop-filter: blur(0)) {
+@supports ((-webkit-backdrop-filter: blur(0)) or (backdrop-filter: blur(0))) {
   :where(body:not(.no-glass-effect)) #LeftColumn::before {
     transition: background-color 0.25s ease-in-out;
   }
 }
-@supports (backdrop-filter: blur(0)) {
+@supports ((-webkit-backdrop-filter: blur(0)) or (backdrop-filter: blur(0))) {
   :where(body:not(.no-glass-effect)) #LeftColumn:has(> :is(.Transition_slide-active, .Transition_slide-to) > #Settings,
   > #LeftColumn-main:is(.Transition_slide-active, .Transition_slide-to) > .Transition > :is(.Transition_slide-active, .Transition_slide-to) > .LeftSearch) {
     --left-column-surface-color: var(--color-background-secondary);
   }
 }
-@supports (backdrop-filter: blur(0)) {
+@supports ((-webkit-backdrop-filter: blur(0)) or (backdrop-filter: blur(0))) {
   :where(body:not(.no-glass-effect)) #LeftColumn {
     --slide-background-color: color-mix(in srgb, var(--left-column-surface-color) max(0%, (var(--left-column-glass-tint) - 99%) * 100), transparent);
   }
 }
-@supports (backdrop-filter: blur(0)) {
+@supports ((-webkit-backdrop-filter: blur(0)) or (backdrop-filter: blur(0))) {
   :where(body:not(.no-glass-effect)) #LeftColumn > .Transition_slide:has(> #Settings) {
     --slide-background-color: color-mix(in srgb, var(--color-background-secondary) max(0%, (var(--left-column-glass-tint) - 99%) * 100), transparent);
   }
@@ -2213,7 +2254,7 @@ body.is-ios .LastMessageMeta .MessageOutgoingStatus {
 :where(body.no-glass-effect) #LeftColumn {
   --slide-background-color: transparent;
 }
-@supports not (backdrop-filter: blur(0)) {
+@supports not ((-webkit-backdrop-filter: blur(0)) or (backdrop-filter: blur(0))) {
   #LeftColumn {
     --slide-background-color: transparent;
   }
@@ -2291,7 +2332,8 @@ body.is-ios .LastMessageMeta .MessageOutgoingStatus {
     box-shadow: none;
   }
   #LeftColumn::before {
-    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+            backdrop-filter: none;
     box-shadow: none;
   }
 }
@@ -2338,7 +2380,7 @@ body.is-ios .LastMessageMeta .MessageOutgoingStatus {
   :where(body.no-glass-effect) .left-header.secondary {
     background-color: var(--color-background-secondary);
   }
-  @supports not (backdrop-filter: blur(0)) {
+  @supports not ((-webkit-backdrop-filter: blur(0)) or (backdrop-filter: blur(0))) {
     .left-header {
       background-color: var(--color-background);
     }
@@ -2347,7 +2389,8 @@ body.is-ios .LastMessageMeta .MessageOutgoingStatus {
     }
   }
   .left-header h3 {
-    user-select: none;
+    -webkit-user-select: none;
+            user-select: none;
     overflow: hidden;
     margin-right: auto;
     margin-bottom: 0;
@@ -2398,7 +2441,8 @@ body.no-page-transitions .NewChatButton.revealed {
 }
 .NewChatButton > .Button {
   --button-background-color: color-mix(in srgb, var(--color-primary) max(var(--glass-tint), 80%), transparent);
-  backdrop-filter: var(--glass-filter);
+  -webkit-backdrop-filter: var(--glass-filter);
+          backdrop-filter: var(--glass-filter);
   box-shadow: inset 0 1px 0 color-mix(in srgb, rgba(255, 255, 255, 0.25) var(--glass-light-strength), transparent), var(--shadow-glass);
 }
 .NewChatButton > .Button .icon-new-chat-filled,
@@ -2427,7 +2471,7 @@ body.no-page-transitions .NewChatButton.revealed {
 :where(body.no-glass-effect) #LeftColumn-main {
   background: var(--color-background);
 }
-@supports not (backdrop-filter: blur(0)) {
+@supports not ((-webkit-backdrop-filter: blur(0)) or (backdrop-filter: blur(0))) {
   #LeftColumn-main {
     background: var(--color-background);
   }
@@ -2521,7 +2565,7 @@ body.no-page-transitions .NewChatButton.revealed {
 :where(body.no-glass-effect) .Chat {
   --background-color: var(--color-background);
 }
-@supports not (backdrop-filter: blur(0)) {
+@supports not ((-webkit-backdrop-filter: blur(0)) or (backdrop-filter: blur(0))) {
   .Chat {
     --background-color: var(--color-background);
   }
@@ -2834,7 +2878,8 @@ body.no-message-composer-animations #MiddleColumn .Composer.is-chat-composer, bo
   color: var(--color-text-secondary);
   text-align: center;
   background-color: color-mix(in srgb, var(--color-background) var(--glass-tint), transparent);
-  backdrop-filter: var(--glass-filter);
+  -webkit-backdrop-filter: var(--glass-filter);
+          backdrop-filter: var(--glass-filter);
   box-shadow: var(--shadow-glass-light), var(--shadow-glass);
   transition: opacity var(--select-transition);
 }
@@ -2936,7 +2981,8 @@ body.no-page-transitions #MiddleColumn .middle-column-footer {
   inset: 0;
   border-radius: inherit;
   background-color: color-mix(in srgb, var(--color-background) var(--glass-tint), transparent);
-  backdrop-filter: var(--glass-filter);
+  -webkit-backdrop-filter: var(--glass-filter);
+          backdrop-filter: var(--glass-filter);
   box-shadow: var(--shadow-glass-light);
   corner-shape: inherit;
 }
@@ -3004,7 +3050,7 @@ body.no-page-transitions .MiddleHeader, body.no-page-transitions .MiddleHeader::
   border-radius: 2rem;
   background-color: var(--color-background);
 }
-@supports not (backdrop-filter: blur(0)) {
+@supports not ((-webkit-backdrop-filter: blur(0)) or (backdrop-filter: blur(0))) {
   .MiddleHeader .header-tools {
     border-radius: 2rem;
     background-color: var(--color-background);
@@ -3060,7 +3106,8 @@ body.is-ios .MiddleHeader h3, body.is-macos .MiddleHeader h3 {
 }
 @media (max-width: 600px) {
   .MiddleHeader .ChatInfo {
-    user-select: none;
+    -webkit-user-select: none;
+            user-select: none;
   }
 }
 .MiddleHeader .ChatInfo .Avatar {
@@ -3149,7 +3196,8 @@ body.no-page-transitions .MessageList {
   --message-list-mask-player-height: var(--middle-header-player-height, 0px);
   --message-list-mask-top-stack: calc(var(--message-list-header-base) + var(--message-list-mask-player-height));
   --message-list-mask-top-inset: calc(var(--message-list-mask-top-stack) + var(--message-list-mask-panes-height));
-  mask-image: linear-gradient(to bottom, var(--message-list-fade-floor) 0, var(--message-list-fade-floor) calc(var(--message-list-mask-top-inset) - var(--message-list-top-fade-ramp)), color-mix(in srgb, #000 8.6%, var(--message-list-fade-floor)) calc(var(--message-list-mask-top-inset) - var(--message-list-top-fade-ramp) * 0.8), color-mix(in srgb, #000 33.4%, var(--message-list-fade-floor)) calc(var(--message-list-mask-top-inset) - var(--message-list-top-fade-ramp) * 0.6), color-mix(in srgb, #000 66.6%, var(--message-list-fade-floor)) calc(var(--message-list-mask-top-inset) - var(--message-list-top-fade-ramp) * 0.4), color-mix(in srgb, #000 91.4%, var(--message-list-fade-floor)) calc(var(--message-list-mask-top-inset) - var(--message-list-top-fade-ramp) * 0.2), #000 var(--message-list-mask-top-inset), #000 calc(100% - var(--message-list-bottom-fade)), color-mix(in srgb, #000 91.4%, var(--message-list-fade-floor)) calc(100% - var(--message-list-bottom-fade) * 0.8), color-mix(in srgb, #000 66.6%, var(--message-list-fade-floor)) calc(100% - var(--message-list-bottom-fade) * 0.6), color-mix(in srgb, #000 33.4%, var(--message-list-fade-floor)) calc(100% - var(--message-list-bottom-fade) * 0.4), color-mix(in srgb, #000 8.6%, var(--message-list-fade-floor)) calc(100% - var(--message-list-bottom-fade) * 0.2), var(--message-list-fade-floor) 100%);
+  -webkit-mask-image: linear-gradient(to bottom, var(--message-list-fade-floor) 0, var(--message-list-fade-floor) calc(var(--message-list-mask-top-inset) - var(--message-list-top-fade-ramp)), color-mix(in srgb, #000 8.6%, var(--message-list-fade-floor)) calc(var(--message-list-mask-top-inset) - var(--message-list-top-fade-ramp) * 0.8), color-mix(in srgb, #000 33.4%, var(--message-list-fade-floor)) calc(var(--message-list-mask-top-inset) - var(--message-list-top-fade-ramp) * 0.6), color-mix(in srgb, #000 66.6%, var(--message-list-fade-floor)) calc(var(--message-list-mask-top-inset) - var(--message-list-top-fade-ramp) * 0.4), color-mix(in srgb, #000 91.4%, var(--message-list-fade-floor)) calc(var(--message-list-mask-top-inset) - var(--message-list-top-fade-ramp) * 0.2), #000 var(--message-list-mask-top-inset), #000 calc(100% - var(--message-list-bottom-fade)), color-mix(in srgb, #000 91.4%, var(--message-list-fade-floor)) calc(100% - var(--message-list-bottom-fade) * 0.8), color-mix(in srgb, #000 66.6%, var(--message-list-fade-floor)) calc(100% - var(--message-list-bottom-fade) * 0.6), color-mix(in srgb, #000 33.4%, var(--message-list-fade-floor)) calc(100% - var(--message-list-bottom-fade) * 0.4), color-mix(in srgb, #000 8.6%, var(--message-list-fade-floor)) calc(100% - var(--message-list-bottom-fade) * 0.2), var(--message-list-fade-floor) 100%);
+          mask-image: linear-gradient(to bottom, var(--message-list-fade-floor) 0, var(--message-list-fade-floor) calc(var(--message-list-mask-top-inset) - var(--message-list-top-fade-ramp)), color-mix(in srgb, #000 8.6%, var(--message-list-fade-floor)) calc(var(--message-list-mask-top-inset) - var(--message-list-top-fade-ramp) * 0.8), color-mix(in srgb, #000 33.4%, var(--message-list-fade-floor)) calc(var(--message-list-mask-top-inset) - var(--message-list-top-fade-ramp) * 0.6), color-mix(in srgb, #000 66.6%, var(--message-list-fade-floor)) calc(var(--message-list-mask-top-inset) - var(--message-list-top-fade-ramp) * 0.4), color-mix(in srgb, #000 91.4%, var(--message-list-fade-floor)) calc(var(--message-list-mask-top-inset) - var(--message-list-top-fade-ramp) * 0.2), #000 var(--message-list-mask-top-inset), #000 calc(100% - var(--message-list-bottom-fade)), color-mix(in srgb, #000 91.4%, var(--message-list-fade-floor)) calc(100% - var(--message-list-bottom-fade) * 0.8), color-mix(in srgb, #000 66.6%, var(--message-list-fade-floor)) calc(100% - var(--message-list-bottom-fade) * 0.6), color-mix(in srgb, #000 33.4%, var(--message-list-fade-floor)) calc(100% - var(--message-list-bottom-fade) * 0.4), color-mix(in srgb, #000 8.6%, var(--message-list-fade-floor)) calc(100% - var(--message-list-bottom-fade) * 0.2), var(--message-list-fade-floor) 100%);
 }
 body.keyboard-visible .MessageList {
   position: relative;
@@ -3162,6 +3210,13 @@ body.keyboard-visible.no-page-transitions body.keyboard-visible .MessageList {
   body.keyboard-visible .MessageList {
     bottom: calc(0px - env(safe-area-inset-bottom));
   }
+}
+.MessageList.no-avatars .Message > .Avatar {
+  display: none;
+}
+.MessageList.with-bottom-snap {
+  scroll-padding-bottom: var(--message-list-bottom-inset);
+  scroll-snap-type: y proximity;
 }
 .MessageList .messages-container {
   display: flex;
@@ -3262,14 +3317,17 @@ html.theme-light .MessageList.with-default-bg .Message.focused::before, html.the
   text-align: left;
 }
 .MessageList .sticky-date,
+.MessageList .local-action-message,
 .MessageList .empty {
   --custom-emoji-size: calc(var(--message-text-size, 1rem) + 0.125rem);
-  user-select: none;
+  -webkit-user-select: none;
+          user-select: none;
   font-size: calc(var(--message-text-size, 1rem) - 0.0625rem);
   line-height: 1.25;
   text-align: center;
 }
 .MessageList .sticky-date > span,
+.MessageList .local-action-message > span,
 .MessageList .empty > span {
   position: relative;
   z-index: 0;
@@ -3277,15 +3335,17 @@ html.theme-light .MessageList.with-default-bg .Message.focused::before, html.the
   color: white;
   background-color: var(--action-message-bg);
 }
-body.is-ios .MessageList .sticky-date > span, body.is-macos .MessageList .sticky-date > span, body.is-ios .MessageList .empty > span, body.is-macos .MessageList .empty > span {
+body.is-ios .MessageList .sticky-date > span, body.is-macos .MessageList .sticky-date > span, body.is-ios .MessageList .local-action-message > span, body.is-macos .MessageList .local-action-message > span, body.is-ios .MessageList .empty > span, body.is-macos .MessageList .empty > span {
   font-size: calc(var(--message-text-size, 1rem) - 0.0625rem);
   line-height: calc(var(--message-text-size, 1rem) + 0.09375rem);
 }
 .MessageList .sticky-date,
+.MessageList .local-action-message,
 .MessageList .empty {
   font-weight: var(--font-weight-medium);
 }
 .MessageList .sticky-date > span,
+.MessageList .local-action-message > span,
 .MessageList .empty > span {
   display: inline-block;
   padding: 0.1875rem 0.5rem;
@@ -3315,9 +3375,14 @@ body.no-page-transitions .MessageList .sticky-date {
   position: sticky;
   top: calc(1rem + var(--message-list-top-inset));
 }
+.MessageList .local-action-message {
+  margin-top: 0.5rem;
+  margin-bottom: 0.5rem;
+}
 @media (pointer: coarse) {
   .MessageList {
-    user-select: none;
+    -webkit-user-select: none;
+            user-select: none;
     -webkit-touch-callout: none;
   }
 }
@@ -3349,8 +3414,14 @@ body.no-page-transitions .MessageList .sticky-date {
   max-width: var(--max-width);
 }
 .message-content img {
-  user-select: none;
+  -webkit-user-select: none;
+          user-select: none;
   -webkit-touch-callout: none;
+}
+.message-content .emoji {
+  -webkit-user-select: text;
+          user-select: text;
+  -webkit-user-drag: none;
 }
 .message-content .text-content {
   position: relative;
@@ -3427,6 +3498,10 @@ body.is-ios .message-content:not(.custom-shape) {
 .message-content ::highlight(message-quote) {
   background-color: color-mix(in srgb, var(--color-links) 25%, transparent);
 }
+.message-content .emoji::highlight(text-search),
+.message-content .emoji::highlight(message-quote) {
+  background-color: color-mix(in srgb, var(--color-links) 15%, transparent);
+}
 .message-content.has-shadow {
   box-shadow: 0 1px 2px var(--color-default-shadow);
 }
@@ -3481,9 +3556,30 @@ body.is-ios .Message.own .message-content.has-solid-background {
     min-width: 17rem;
   }
 }
+.message-content:not(.custom-shape) .emoji:not(.custom-emoji) {
+  display: inline-block;
+  width: 1.25em;
+  height: 1.25em;
+  margin-inline-end: 1px;
+  color: transparent;
+  vertical-align: text-bottom;
+  background-size: 1.25em;
+}
+.message-content:not(.custom-shape) .emoji:not(.custom-emoji)::selection {
+  color: transparent;
+  background-color: var(--color-selection-highlight-emoji);
+}
+.message-content:not(.custom-shape) .text-content .emoji {
+  width: 1.25em;
+  height: 1.25em;
+  background-size: 1.25em;
+}
 @media (max-width: 600px) {
   .message-content {
     max-width: min(29rem, 100vw - 6.25rem);
+  }
+  .MessageList.no-avatars .message-content {
+    max-width: min(29rem, 100vw - 3.75rem);
   }
   .Message.own .message-content {
     max-width: min(30rem, 100vw - 3.75rem);
@@ -3656,6 +3752,9 @@ body.no-page-transitions .Message > .message-content-wrapper {
 .Message:not(.own) {
   padding-left: 2.5rem;
 }
+.no-avatars .Message:not(.own) {
+  padding-left: 0;
+}
 .Message:not(.own).first-in-group:not(.last-in-group) {
   --border-bottom-left-radius: var(--border-radius-messages-small);
 }
@@ -3675,6 +3774,9 @@ body.no-page-transitions .Message > .message-content-wrapper {
 @media (max-width: 600px) {
   .Message:not(.own) {
     padding-left: 2.875rem;
+  }
+  .no-avatars .Message:not(.own) {
+    padding-left: 0.25rem;
   }
 }
 .Message.own {
@@ -3771,7 +3873,8 @@ body.no-page-transitions .Message > .message-content-wrapper {
 }
 .MessageMeta {
   cursor: var(--custom-cursor, pointer);
-  user-select: none;
+  -webkit-user-select: none;
+          user-select: none;
   position: absolute;
   right: 0;
   bottom: 0;
@@ -3833,6 +3936,14 @@ body.no-page-transitions .Message > .message-content-wrapper {
 .Composer > .Button.send .icon-new-send, .Composer > .Button.edit .icon-check {
   animation: grow-icon 0.4s ease-out;
 }
+.Composer .composer-action-buttons {
+  top: 0;
+  right: 0;
+  left: auto;
+  display: flex;
+  width: auto;
+  height: auto;
+}
 .composer-wrapper {
   position: relative;
   z-index: 1;
@@ -3865,7 +3976,8 @@ body.no-page-transitions .Message > .message-content-wrapper {
   inset: 0;
   border-radius: inherit;
   background-color: color-mix(in srgb, var(--color-background) var(--glass-tint), transparent);
-  backdrop-filter: var(--glass-filter);
+  -webkit-backdrop-filter: var(--glass-filter);
+          backdrop-filter: var(--glass-filter);
   box-shadow: var(--shadow-glass-light);
   corner-shape: inherit;
 }
@@ -3886,7 +3998,8 @@ body.no-page-transitions .Message > .message-content-wrapper {
   inset: 0;
   border-radius: inherit;
   background-color: color-mix(in srgb, var(--color-background) max(var(--glass-tint), 90%), transparent);
-  backdrop-filter: var(--glass-filter);
+  -webkit-backdrop-filter: var(--glass-filter);
+          backdrop-filter: var(--glass-filter);
   box-shadow: var(--shadow-glass-light);
   corner-shape: inherit;
 }
@@ -3900,6 +4013,9 @@ body.no-page-transitions .Message > .message-content-wrapper {
   --action-button-compact-fix: 0rem;
   gap: var(--composer-row-gap);
 }
+.Composer.is-chat-composer .message-input-wrapper .composer-action-buttons {
+  gap: var(--composer-row-gap);
+}
 .Composer.is-chat-composer .message-input-wrapper .input-scroller {
   --_scroller-controls-width: calc(var(--action-button-size) + var(--composer-main-button-width));
   --_scroller-gaps-width:
@@ -3910,6 +4026,10 @@ body.no-page-transitions .Message > .message-content-wrapper {
 }
 .Composer.is-chat-composer .message-input-wrapper > .Menu {
   display: contents;
+}
+.Composer.is-chat-composer .message-input-wrapper .composer-action-button .icon,
+.Composer.is-chat-composer .message-input-wrapper .symbol-menu-button .icon {
+  font-size: var(--composer-icon-size);
 }
 .Composer.is-chat-composer #message-input-text .form-control {
   padding-inline: 0;
@@ -3957,6 +4077,21 @@ body.no-page-transitions .Message > .message-content-wrapper {
   scrollbar-gutter: stable;
   margin-right: calc(-1 * var(--_scroller-right-gap));
   padding-right: var(--_scroller-right-gap);
+}
+.message-input-wrapper .composer-action-button {
+  flex-shrink: 0;
+  align-self: flex-end;
+  width: var(--action-button-size);
+  height: var(--action-button-size);
+  margin: 0;
+  padding: 0;
+  background: none !important;
+}
+.message-input-wrapper .composer-action-button:not(.activated) {
+  color: var(--color-composer-button);
+}
+.message-input-wrapper .composer-action-button + .composer-action-button {
+  margin-left: var(--action-button-compact-fix);
 }
 .input-scroller {
   overflow: hidden;

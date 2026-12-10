@@ -66,6 +66,6 @@ python3 tools/build.py
 
 Chit dirilis dengan **GNU General Public License versi 3 atau yang lebih baru** (GPL-3.0-or-later); lihat [LICENSE](LICENSE). Pilihan ini diperlukan karena Chit memuat stylesheet, variabel tema, dan struktur markup dari [Telegram Web A](https://github.com/Ajaxy/telegram-tt) (hak cipta Alexander Zinchuk, GPL-3.0-or-later). Siapa pun yang membagikan Chit atau turunannya wajib menyertakan kode sumbernya dengan lisensi yang sama.
 
-Nama dan logo Telegram bukan bagian dari lisensi itu dan tidak dipakai. Font ikon dan aset gambar Telegram tidak ikut disalin.
+Nama dan logo Telegram bukan bagian dari lisensi itu dan tidak dipakai. Dari Telegram Web A ikut disalin: 23 ikon SVG, pola doodle latar (`pattern.svg`) dan dua gradasi latar. Font Roboto (Apache-2.0) dan Nunito (SIL OFL 1.1) disematkan sebagai subset latin. Semuanya tertanam di `index.html` (sekitar 840 KB), jadi tetap satu berkas dan bisa dipakai offline.
 
 Pembuat QR ([qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator), MIT) dan pembaca QR ([jsQR](https://github.com/cozmo/jsQR), Apache-2.0) tertanam di dalamnya; lihat [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
