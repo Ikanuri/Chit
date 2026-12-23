@@ -1,0 +1,20 @@
+const { start, ok, OUT } = require('./lib.js');
+(async () => { const errs = [], { b, open, ev } = await start(errs), A = await open('Ani'), B = await open('Budi'); const ia = await A.evaluate(() => S.me.pid), ib = await B.evaluate(() => S.me.pid);
+  const on = v => Promise.all([ev(A, { type: 'status', pid: ib, name: 'Budi', online: v }), ev(B, { type: 'status', pid: ia, name: 'Ani', online: v }), ...[A, B].map(p => p.evaluate(v => { __up = v; }, v))]);
+  let run = true, drop = 0; const pump = async (f, t, pid) => { while (run) { const fr = (await f.evaluate(() => __out.splice(0))).filter(x => x[0] === 'send'); for (const x of fr) { const d = JSON.parse(x[2]); if (d.t === 'file' && drop > 0) { drop--; continue; } await ev(t, { type: 'data', pid, d }); } await f.waitForTimeout(20); } };
+  await on(true); const ps = [pump(A, B, ia), pump(B, A, ib)]; await A.waitForTimeout(500); await A.evaluate(p => openChat(p), ib); await A.waitForTimeout(300);
+  // file besar, putus di tengah, lalu lanjut
+  await A.evaluate(() => { const u = new Uint8Array(4e6); for (let i = 0; i < u.length; i += 65536) crypto.getRandomValues(u.subarray(i, i + 65536)); sendMedia('file', new File([u], 'video liburan.zip'), { name: 'video liburan.zip' }); });
+  await B.waitForFunction(() => Object.values(rx).some(r => r.n > 40), null, { timeout: 20000 }); await on(false); const at = await B.evaluate(() => Object.values(rx)[0].n); await A.waitForTimeout(400); ok(await A.evaluate(() => !Object.keys(tx).length), 'transfer berhenti saat putus (potongan ' + at + ')');
+  await A.evaluate(() => { window.__sent = 0; const o = ChitNative.send; ChitNative.send = (p, j) => { if (j.startsWith('{"t":"file"')) __sent++; return o(p, j); }; });
+  await A.screenshot({ path: OUT + 'ap-prog.png' }); await on(true); await B.waitForFunction(() => S.chats[0].msgs.some(m => m.media?.done), null, { timeout: 30000 }); const total = Math.ceil(4e6 / 16384), sent = await A.evaluate(() => __sent);
+  const sum = p => p.evaluate(async () => { const c = S.chats[0], m = c.msgs.find(x => x.media), h = await crypto.subtle.digest('SHA-256', await (await Media.get(c.pid, m)).arrayBuffer()); return [...new Uint8Array(h)].join(); });
+  ok(await sum(A) === await sum(B), 'file utuh setelah putus-sambung'); ok(sent <= total - at + 20, `melanjutkan, bukan mengulang (${sent} dari ${total} potongan)`); ok(await B.evaluate(() => S.chats[0].msgs.length) === 1, 'tidak ada pesan ganda');
+  await B.evaluate(p => openChat(p), ia); await B.waitForTimeout(400); await B.click('.cm-file'); await B.waitForTimeout(600); ok(await B.evaluate(() => __saved.d.length === 4e6 && __saved.n === 'video liburan.zip'), 'simpan ke Android utuh');
+  // status disiarkan ulang (aplikasi dibuka lagi) tidak memutus panggilan
+  await A.click('#callBtn'); await A.waitForSelector('text=Panggilan tidak lewat Tor'); await A.screenshot({ path: OUT + 'ap-agree.png' }); await A.click('button:has-text("Lanjutkan")'); await B.click('button:has-text("Terima")'); await B.click('button:has-text("Lanjutkan")'); await A.waitForTimeout(1800);
+  await on(true); await A.waitForTimeout(500); ok(await A.evaluate(() => call?.state === 'active' && conns[call.pid].pc.connectionState === 'connected'), 'panggilan bertahan saat aplikasi dibuka kembali'); await A.click('#cEnd');
+  // data jahat
+  await ev(B, { type: 'data', pid: ia, d: { t: 'msg', id: 'e1', text: 'x', media: { k: 'constructor', size: 5 } } }); await ev(B, { type: 'data', pid: ia, d: { t: 'msg', id: 'e2', text: 'x', media: { k: 'photo', size: 9e9 } } }); await ev(B, { type: 'data', pid: ia, d: { t: 'msg', id: 'e3', text: 'x', media: { k: 'file', size: 20, name: '../../<img src=x onerror=alert(1)>.exe', mime: 'text/html', th: 'javascript:1' } } }); await B.waitForTimeout(300);
+  ok(await B.evaluate(() => { const m = S.chats[0].msgs, e = m.find(x => x.id === 'e3'); return !m.some(x => x.id === 'e1' || x.id === 'e2') && e.media.mime === 'application/octet-stream' && !e.media.th && !/[\/<>]/.test(e.media.name); }), 'keterangan media berbahaya ditolak/dibersihkan');
+  run = false; await Promise.all(ps); console.log('error:', errs); await b.close(); })();

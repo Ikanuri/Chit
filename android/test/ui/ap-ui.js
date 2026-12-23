@@ -1,0 +1,14 @@
+const { start, ok, OUT } = require('./lib.js');
+(async () => { const errs = [], { b, open, ev } = await start(errs), A = await open('Ani'); const shot = n => A.screenshot({ path: OUT + n + '.png' });
+  await ev(A, { type: 'tor', text: 'Tor tersambung' }); await A.click('#fab'); await A.waitForTimeout(400); await A.click('button:has-text("Buat kode")'); await A.waitForTimeout(400); await shot('ap-pair');
+  ok((await A.inputValue('#torMine')).startsWith('chit-tor:'), 'kode undangan dan QR'); const png = await A.$eval('canvas.qr', c => c.toDataURL().split(',')[1]);
+  await A.click('.seg button:nth-child(2)'); await A.waitForTimeout(200); await shot('ap-join'); const [fc] = await Promise.all([A.waitForEvent('filechooser'), A.click('#torPic')]); await fc.setFiles({ name: 'q.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+  await A.waitForFunction(() => __out.some(x => x[0] === 'join'), null, { timeout: 8000 }); ok(true, 'QR dari gambar langsung menyambung'); ok(await A.$('button:has-text("Menghubungi")') !== null, 'status menghubungi'); await ev(A, { type: 'notice', text: 'Gagal menghubungi: x' }); ok(await A.isEnabled('button:has-text("Sambungkan"):not(.conn-card)'), 'bisa dicoba lagi setelah gagal');
+  await A.click('#btOpen'); await A.waitForTimeout(1500); await shot('ap-bt'); await A.click('.bt-row'); await A.waitForTimeout(300); await shot('ap-bt-busy'); ok(await A.evaluate(() => __out.some(x => x[0] === 'bt' && x[1] === 'AA:BB')), 'ketuk perangkat menyambung');
+  await ev(A, { type: 'notice', text: 'Bluetooth gagal. x' }); ok(!(await A.$('.bt-row.busy')), 'gagal: baris kembali normal');
+  await A.evaluate(() => { __bt.enabled = false; __bt.listening = false; chitBt(); }); await A.waitForTimeout(300); await shot('ap-bt-off');
+  await A.evaluate(() => { __bt.enabled = __bt.listening = true; chitBt(); }); await A.click('.bt-row'); await ev(A, { type: 'status', pid: 'bt:Z', name: 'Budi (Bluetooth)', online: true }); await A.waitForTimeout(700); ok(!(await A.$('.modal-dialog')) && /Bluetooth/.test(await A.textContent('#mtitle')), 'tersambung: chat terbuka');
+  ok(await A.evaluate(() => __out.some(x => x[0] === 'send' && /"caps"/.test(x[2]))), 'kemampuan media diumumkan'); await A.evaluate(() => { S.dark = true; applyTheme(); }); ok((await A.evaluate(() => __theme.join())) === '#212121,true', 'tema diteruskan ke Android');
+  await A.click('#moreBtn'); await A.click('text=Hapus chat'); await A.click('.modal-dialog .Button.danger'); ok(await A.evaluate(() => __out.some(x => x[0] === 'remove')), 'hapus chat');
+  await A.setViewportSize({ width: 360, height: 560 }); await A.click('#fab'); await A.click('button:has-text("Buat kode")'); await A.waitForTimeout(500); await A.click('.modal-dialog button:has-text("Tutup")', { timeout: 5000 }); ok(true, 'layar pendek: tombol bawah terjangkau');
+  console.log('error:', errs); await b.close(); })();

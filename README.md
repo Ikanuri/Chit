@@ -14,7 +14,9 @@ Tampilannya mengikuti [Telegram Web A](https://github.com/Ajaxy/telegram-tt): st
 - Antarmuka ala Telegram Web A: kolom kiri berbentuk pulau kaca, header melayang, balon pesan dengan ekor, riak (ripple) 700 ms, menu dan dialog beranimasi, transisi layar geser di HP, urutan chat yang bergeser halus, tombol gulir ke bawah dengan penghitung pesan baru, mode terang dan gelap
 - Animasi ketik per huruf di kolom pesan (huruf masuk dari skala 50%, huruf terhapus mengecil, kursor meluncur); otomatis kembali ke teks biasa untuk pesan multi-baris atau panjang
 - Centang terkirim/terbaca, indikator mengetik, badge pesan belum dibaca, pencarian chat, menu pesan (salin, hapus di perangkat ini)
-- Riwayat tersimpan di perangkat (`localStorage`)
+- Pesan suara, pesan video bulat, foto, video, dan file (maks. 50 MB); transfer yang terputus dilanjutkan saat tersambung lagi
+- Balas pesan (geser ke kiri) dan kutip sebagian teks
+- Riwayat tersimpan di perangkat (`localStorage`; isi media di IndexedDB)
 - Satu file (`index.html`), tanpa dependensi saat berjalan; pembuat dan pembaca QR sudah tertanam sehingga bisa dipakai tanpa internet di jaringan lokal
 
 ## Cara pakai
@@ -34,11 +36,12 @@ Kalau koneksi putus, buka chat-nya lalu pilih **Sambungkan ulang**.
 - **Tab di latar belakang bisa ditangguhkan** oleh browser HP, sehingga koneksi atau panggilan terputus saat layar mati.
 - **Pindah jaringan memutus koneksi** (misalnya Wi-Fi ke data seluler); lakukan sambung ulang.
 - Untuk menemukan alamat publik, Chit memakai server STUN publik Google (`stun.l.google.com`). Server itu tidak menerima isi pesan. STUN dilewati saat browser mendeteksi tidak ada internet.
-- Composer memakai `textarea` sederhana, bukan editor teks kaya seperti aslinya; tidak ada emoji picker, balasan, atau pengiriman berkas.
+- Composer memakai `textarea` sederhana, bukan editor teks kaya seperti aslinya. Kutipan di layar sentuh dipilih per kata.
+- Media hanya bisa dikirim bila kedua pihak memakai versi Chit yang mendukungnya.
 
 ## Status pengujian
 
-Diuji otomatis dengan dua browser Chromium: jabat tangan, pesan, centang, QR dengan kamera palsu, panggilan dengan perangkat media palsu, urutan chat, tombol gulir, indikator mengetik, tampilan terang/gelap, dan tata letak desktop dan mobile (lewat screenshot). **Belum diuji:** jaringan dan HP sungguhan, kamera asli, Firefox dan Safari, jalur `BarcodeDetector` bawaan browser (Chit memakai jsQR sebagai cadangan), dan perbandingan piksel dengan aplikasi Telegram yang sebenarnya.
+Diuji otomatis dengan dua browser Chromium: jabat tangan, pesan, centang, QR dengan kamera palsu, panggilan dengan perangkat media palsu, urutan chat, tombol gulir, indikator mengetik, pengiriman media dengan perangkat palsu, balas dan kutip, tampilan terang/gelap, dan tata letak desktop dan mobile (lewat screenshot). **Belum diuji:** jaringan dan HP sungguhan, kamera asli, Firefox dan Safari, jalur `BarcodeDetector` bawaan browser (Chit memakai jsQR sebagai cadangan), dan perbandingan piksel dengan aplikasi Telegram yang sebenarnya.
 
 Dalam pengujian otomatis, jabat tangan sesekali (kira-kira 1 dari 10 proses uji terpisah) tidak menghasilkan koneksi dalam 20 detik; penyebabnya belum diketahui dan tidak berhasil direproduksi dalam pengujian berulang.
 
@@ -60,12 +63,16 @@ node tools/build-css.js /path/ke/telegram-tt          # src/upstream.css: SCSS d
 python3 tools/build.py
 ```
 
-`tools/build-css.js` hanya mempertahankan aturan CSS yang kelasnya dipakai di `src/app.js`, `src/body.html`, atau `src/used-extra.txt`. Versi upstream yang dipakai: commit `96f6294` (2026-12-07).
+`tools/build-css.js` hanya mempertahankan aturan CSS yang kelasnya dipakai di `src/app.js`, `src/media.js`, `src/body.html`, atau `src/used-extra.txt`. Versi upstream yang dipakai: commit `96f6294` (2026-12-07).
+
+## Aplikasi Android
+
+Folder [`android/`](android/) berisi versi eksperimental yang menyambung lewat Tor atau Bluetooth, sehingga pairing cukup sekali. Versi web tidak bergantung padanya.
 
 ## Lisensi
 
 Chit dirilis dengan **GNU General Public License versi 3 atau yang lebih baru** (GPL-3.0-or-later); lihat [LICENSE](LICENSE). Pilihan ini diperlukan karena Chit memuat stylesheet, variabel tema, dan struktur markup dari [Telegram Web A](https://github.com/Ajaxy/telegram-tt) (hak cipta Alexander Zinchuk, GPL-3.0-or-later). Siapa pun yang membagikan Chit atau turunannya wajib menyertakan kode sumbernya dengan lisensi yang sama.
 
-Nama dan logo Telegram bukan bagian dari lisensi itu dan tidak dipakai. Dari Telegram Web A ikut disalin: 23 ikon SVG, pola doodle latar (`pattern.svg`) dan dua gradasi latar. Font Roboto (Apache-2.0) dan Nunito (SIL OFL 1.1) disematkan sebagai subset latin. Semuanya tertanam di `index.html` (sekitar 840 KB), jadi tetap satu berkas dan bisa dipakai offline.
+Nama dan logo Telegram bukan bagian dari lisensi itu dan tidak dipakai. Dari Telegram Web A ikut disalin: 31 ikon SVG, pola doodle latar (`pattern.svg`) dan dua gradasi latar. Font Roboto (Apache-2.0) dan Nunito (SIL OFL 1.1) disematkan sebagai subset latin. Semuanya tertanam di `index.html` (sekitar 920 KB), jadi tetap satu berkas dan bisa dipakai offline.
 
 Pembuat QR ([qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator), MIT) dan pembaca QR ([jsQR](https://github.com/cozmo/jsQR), Apache-2.0) tertanam di dalamnya; lihat [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
