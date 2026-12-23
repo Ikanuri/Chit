@@ -17,6 +17,8 @@ const save = () => { try { localStorage.setItem('chit_v1', JSON.stringify(S)) } 
 const conns = {};            // pid -> koneksi aktif
 let cur = null;              // pid chat yang sedang dibuka
 let filter = '';
+const typKind = {};          // pid -> 'voice' | 'round' bila sedang merekam
+const typText = pid => ({ voice: 'sedang merekam suara', round: 'sedang merekam video' })[typKind[pid]] || 'sedang mengetik';
 const typing = {};           // pid -> timeout
 
 const chatOf = pid => S.chats.find(c => c.pid === pid);
@@ -84,7 +86,7 @@ function chatBadge(c) {
 }
 function rowContent(c) {
   const last = c.msgs.at(-1), on = isOpen(c.pid), typ = !!typing[c.pid];
-  const preview = typ ? el('span', { class: 'typing-status' }, 'sedang mengetik…') : last ? (last.out ? 'Kamu: ' : '') + last.text.replace(/\s+/g, ' ') : 'Belum ada pesan';
+  const preview = typ ? el('span', { class: 'typing-status' }, typText(c.pid) + '…') : last ? (last.out ? 'Kamu: ' : '') + last.text.replace(/\s+/g, ' ') : 'Belum ada pesan';
   return [
     el('div', { class: 'status status-clickable' }, el('div', { class: 'avatar-wrapper' }, avatar(c.pid, c.name, 'size-large'),
       el('div', { class: 'avatar-badge-wrapper' }, el('div', { class: 'avatar-online avatar-badge' + (on ? ' avatar-online-shown' : '') })))),
@@ -138,7 +140,7 @@ function renderHeader() {
   const c = chatOf(cur); if (!c) return;
   const on = isOpen(cur), typ = !!typing[cur];
   $('#callBtn').hidden = $('#vidBtn').hidden = !on;
-  const st = typ ? el('span', { class: 'status typing' }, 'sedang mengetik', el('span', { class: 'dots' }, el('i'), el('i'), el('i')))
+  const st = typ ? el('span', { class: 'status typing' }, typText(cur), el('span', { class: 'dots' }, el('i'), el('i'), el('i')))
     : el('span', { class: 'status' }, el('span', { class: 'user-status' + (on ? ' online' : '') }, on ? 'online' : 'tidak tersambung'));
   $('#mtitle').replaceChildren(avatar(c.pid, c.name, 'size-medium'),
     el('div', { class: 'info' }, el('div', { class: 'title' }, el('h3', { class: 'fullName' }, c.name)), st));
@@ -241,6 +243,7 @@ function renderComposer() {
   const c = chatOf(cur), box = $('#composer'), off = $('#offline'); if (!c) return;
   const on = isOpen(cur);
   box.hidden = !on; off.hidden = on;
+  if (!on && rec) cancelRec();
   if (!on) {
     off.replaceChildren(el('div', { class: 'messaging-disabled-inner' }, el('span', {}, 'Tidak tersambung'),
       el('button', { class: 'Button tiny primary has-ripple', type: 'button', onclick: () => openHandshake(cur) }, mkRipple(), 'Sambungkan ulang')));
@@ -250,18 +253,22 @@ function renderComposer() {
   const ta = el('textarea', { id: 'inp', class: 'form-control allow-selection', rows: 1, placeholder: ' ', enterkeyhint: 'send', 'aria-label': 'Pesan' });
   const ph = el('span', { class: 'placeholder-text', 'aria-hidden': 'true' }, 'Pesan');
   const emo = el('button', { class: 'Button composer-action-button symbol-menu-button translucent round smaller has-ripple', type: 'button', 'aria-label': 'Emoji', title: 'Emoji' }, icon('smile'), mkRipple());
-  const send = el('button', { class: 'Button send main-button default secondary round click-allowed has-ripple', id: 'sendBtn', type: 'button', 'aria-label': 'Kirim', disabled: '' }, icon('send', 'icon-new-send'), mkRipple());
+  const send = el('button', { class: 'Button send main-button default secondary round click-allowed has-ripple', id: 'sendBtn', type: 'button', 'aria-label': 'Kirim', disabled: '' }, icon('send', 'icon-new-send'), icon('mic', 'cm-mic'), icon('round', 'cm-round'), mkRipple());
+  const att = el('button', { class: 'Button composer-action-button translucent round smaller has-ripple', id: 'attBtn', type: 'button', 'aria-label': 'Lampirkan', title: 'Lampirkan' }, icon('attach'), mkRipple());
   const grow = () => {
     ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 160) + 'px';
-    const has = !!ta.value.trim(); send.disabled = !has; send.classList.toggle('ready', has); ph.classList.toggle('hidden', !!ta.value);
+    syncMain(); ph.classList.toggle('hidden', !!ta.value);
   };
   let lastTyp = 0;
   ta.addEventListener('input', () => { grow(); if (Date.now() - lastTyp > 2500) { lastTyp = Date.now(); sendRaw(cur, { t: 'typing' }); } });
   ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !matchMedia('(pointer:coarse)').matches) { e.preventDefault(); go(); } });
   const go = () => { const v = ta.value.trim(); if (!v) return; sendText(v); ta.value = ''; grow(); ta.focus(); };
-  send.addEventListener('click', go);
-  box.replaceChildren(el('div', { class: 'composer-wrapper' }, el('div', { class: 'message-input-wrapper' },
-    el('div', { id: 'message-input-text' }, el('div', { class: 'input-scroller' }, el('div', { class: 'input-scroller-content' }, ta, ph))), el('div', { class: 'composer-action-buttons' }, emo))), send);
+  wireMain(send, go);
+  att.addEventListener('click', () => openAttach(att));
+  ta.addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); previewFiles(f, false); } });
+  box.replaceChildren(el('div', { class: 'composer-wrapper' }, el('div', { class: 'ComposerEmbeddedMessage', id: 'replyBox' }), el('div', { class: 'message-input-wrapper' },
+    el('div', { id: 'message-input-text' }, el('div', { class: 'input-scroller' }, el('div', { class: 'input-scroller-content' }, ta, ph))), el('div', { class: 'composer-action-buttons' }, emo, att))), send);
+  syncMain();
   emo.addEventListener('click', () => openEmoji(emo, e => { ta.focus(); ta.setRangeText(e, ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input', { bubbles: true })); }));
   smoothInput(ta);
 }
@@ -277,12 +284,15 @@ const APPENDIX = own => {
 function msgEl(m) {
   const own = m.out;
   const meta = el('span', { class: 'MessageMeta', dir: 'ltr' }, el('span', { class: 'message-time' }, fmtTime(m.ts)), own ? tickEl(m) : null);
-  const inner = el('div', { class: 'content-inner' }, el('div', { class: 'text-content clearfix with-meta' + (own ? ' with-outgoing-icon' : ''), dir: 'auto' }, m.text, meta));
-  const content = el('div', { class: 'message-content text has-shadow has-solid-background' }, inner);
+  const text = bodyText(m), k = m.media?.k, bare = k && !text;
+  const inner = el('div', { class: 'content-inner' }, m.re ? embedEl(m.re, msgsFor || cur, false) : null, k ? mediaEl(m) : null,
+    bare ? meta : el('div', { class: 'text-content clearfix with-meta' + (own ? ' with-outgoing-icon' : ''), dir: 'auto' }, text, meta));
+  const content = el('div', { class: 'message-content has-shadow has-solid-background' + (k ? ' cm-has cm-k-' + k + (bare ? ' cm-bare' : '') : ' text') + (m.re ? ' cm-re' : '') }, inner);
   const row = el('div', { class: 'Message message-list-item allow-selection' + (own ? ' own' : ''), id: 'message-' + m.id, 'data-message-id': m.id },
     el('div', { class: 'message-content-wrapper can-select-text' }, content));
-  row.addEventListener('contextmenu', e => { e.preventDefault(); msgMenu(m, row, e); });
-  let pressT; row.addEventListener('touchstart', e => { pressT = setTimeout(() => msgMenu(m, row, e.touches[0]), 520); }, { passive: true });
+  row.addEventListener('contextmenu', e => { e.preventDefault(); clearTimeout(pressT); if (!menuEl) msgMenu(m, row, e); });
+  wireSwipe(row, m);
+  let pressT; row.addEventListener('touchstart', e => { const t = e.touches[0]; pressT = setTimeout(() => { if (!menuEl) msgMenu(m, row, t); }, 520); }, { passive: true });
   for (const ev of ['touchend', 'touchmove', 'touchcancel']) row.addEventListener(ev, () => clearTimeout(pressT), { passive: true });
   return row;
 }
@@ -359,26 +369,30 @@ function render() {
 function openChat(pid) {
   const switching = cur !== pid;
   cur = pid; const c = chatOf(pid); c.unread = 0; downUnread = 0;
-  if (switching) { $('#composer').replaceChildren(); msgsFor = null; }
+  if (switching) { cancelRec(); stopPlayer(); reply = null; $('#composer').replaceChildren(); msgsFor = null; }
   const firstUnread = c.msgs.find(m => !m.out && !m.seen);
   if (switching) unreadMark = firstUnread ? { pid, id: firstUnread.id } : null;
   render(); renderMsgs(true); markRead(pid); save();
   if (switching) { const l = $('#msgs'); l.classList.remove('chit-fade'); void l.offsetWidth; l.classList.add('chit-fade'); }   // pudar saat berganti chat
   if (!matchMedia('(pointer:coarse)').matches) $('#inp')?.focus();
 }
-function closeChat() { cur = null; msgsFor = null; unreadMark = null; render(); }
+function closeChat() { cancelRec(); stopPlayer(); reply = null; $('#composer').replaceChildren(); cur = null; msgsFor = null; unreadMark = null; render(); }
 function markRead(pid) {
   const c = chatOf(pid); if (!c) return;
-  const ids = c.msgs.filter(m => !m.out && !m.seen).map(m => { m.seen = true; return m.id; });
+  const ids = c.msgs.filter(m => !m.out && !m.seen && (!m.media || m.media.done)).map(m => { m.seen = true; return m.id; });
   if (ids.length) sendRaw(pid, { t: 'ack', ids, read: true });
 }
 
 /* Menu konteks pesan: salin / hapus (lokal) */
 function msgMenu(m, row, ev) {
+  const text = bodyText(m), sel = selectionIn(row), has = m.media && ready(m) && m.media.k !== 'voice', pid = cur;
   row.classList.add('has-menu-open');
   openMenu(null, [
-    { icon: 'copy', label: 'Salin teks', fn: async () => { try { await navigator.clipboard.writeText(m.text); toast('Tersalin'); } catch (_) { toast('Gagal menyalin'); } } },
-    { icon: 'del', label: 'Hapus di sini', danger: true, fn: () => { const c = chatOf(cur); if (!c) return; row.classList.remove('open'); setTimeout(() => { c.msgs = c.msgs.filter(x => x !== m); save(); renderMsgs(false); renderList(); }, 200); } },
+    { icon: 'reply', label: 'Balas', fn: () => replyTo(m) },
+    ...(sel ? [{ icon: 'quote', label: 'Kutip yang dipilih', fn: () => replyTo(m, sel) }] : /\s/.test(text.trim()) ? [{ icon: 'quote', label: 'Kutip sebagian', fn: () => openQuote(m) }] : []),
+    ...(text ? [{ icon: 'copy', label: 'Salin teks', fn: async () => { try { await navigator.clipboard.writeText(sel ? sel.text : text); toast('Tersalin'); } catch (_) { toast('Gagal menyalin'); } } }] : []),
+    ...(has ? [{ icon: 'download', label: 'Simpan', fn: () => saveMedia(m, pid) }] : []),
+    { icon: 'del', label: 'Hapus di sini', danger: true, fn: () => removeMsg(m) },
   ], false, { x: ev.clientX, y: ev.clientY }, () => row.classList.remove('has-menu-open'));
 }
 
@@ -386,8 +400,9 @@ function msgMenu(m, row, ev) {
 function sendRaw(pid, obj) { const c = conns[pid]; if (c && c.open && c.dc.readyState === 'open') { try { c.dc.send(JSON.stringify(obj)); return true } catch (_) {} } return false; }
 function sendText(text) {
   const c = chatOf(cur); if (!c) return;
-  const m = { id: uid(), out: true, text, ts: Date.now(), st: 'pending' };
-  if (sendRaw(cur, { t: 'msg', id: m.id, text, ts: m.ts })) m.st = 'sent'; else { toast('Tidak tersambung'); return; }
+  const m = { id: uid(), out: true, text, ts: Date.now(), st: 'pending', re: reply || undefined };
+  if (sendRaw(cur, { t: 'msg', id: m.id, text, ts: m.ts, re: wireRe(m.re) })) m.st = 'sent'; else { toast('Tidak tersambung'); return; }
+  setReply(null);
   c.msgs.push(m); save(); renderList(); renderMsgs(true);
 }
 function onData(conn, d) {
@@ -397,7 +412,7 @@ function onData(conn, d) {
     conn.pid = pid; conns[pid] = conn; conn.polite = S.me.pid > pid;   // yang sopan mengalah saat dua offer bertabrakan
     let c = chatOf(pid);
     if (!c) { c = { pid, name, msgs: [], unread: 0, created: Date.now() }; S.chats.push(c); } else c.name = name;
-    save();
+    save(); sendRaw(pid, { t: 'caps', media: 1 });
     if (hs && hs.conn === conn) { closeModal(); }
     toast(name + ' tersambung');
     openChat(pid);
@@ -406,8 +421,21 @@ function onData(conn, d) {
   const pid = conn.pid; if (!pid) return; const c = chatOf(pid); if (!c) return;
   if (d.t === 'sdp') { onSdp(conn, d.d); return; }
   if (CALL_MSG.has(d.t)) { onCallMsg(pid, d); return; }
+  if (d.t === 'caps') { c.caps = !!d.media; save(); flushMedia(pid); return; }
+  if (d.t === 'fack') { onFack(pid, d); return; }
+  if (d.t === 'file') { onFile(pid, d); return; }
+  if (d.t === 'fcancel') { const x = c.msgs.find(q => !q.out && q.id === String(d.id) && q.media && !q.media.done); if (x) { delete rx[pid + ':' + x.id]; c.msgs = c.msgs.filter(q => q !== x); if (!x.seen && c.unread) c.unread--; save(); renderList(); if (cur === pid) renderMsgs(false); } return; }
   if (d.t === 'msg') {
-    const m = { id: String(d.id), out: false, text: String(d.text).slice(0, 4000), ts: Date.now(), seen: false };
+    const media = d.media ? cleanMedia(d.media) : null; if (d.media && !media) return;
+    const old = c.msgs.find(x => x.id === String(d.id));                       // pengirim melanjutkan transfer yang terputus
+    if (old) { if (!old.out && old.media) answerHead(pid, old); return; }
+    const m = { id: String(d.id).slice(0, 40), out: false, text: String(d.text).slice(0, 4000), ts: Date.now(), seen: false, re: cleanRe(d.re) };
+    if (media) {
+      m.media = media; m.cap = d.cap ? String(d.cap).slice(0, 1000) : undefined; m.text = mediaLabel(media, m.cap);
+      c.msgs.push(m); clearTimeout(typing[pid]); delete typing[pid]; answerHead(pid, m);
+      if (cur === pid && !document.hidden) { renderMsgs(false); renderHeader(); } else { c.unread = (c.unread || 0) + 1; if (document.hidden) document.title = '● Chit'; }
+      save(); renderList(); return;
+    }
     c.msgs.push(m); clearTimeout(typing[pid]); delete typing[pid];
     if (cur === pid && !document.hidden) { m.seen = true; sendRaw(pid, { t: 'ack', ids: [m.id], read: true }); renderMsgs(false); renderHeader(); }
     else { c.unread = (c.unread || 0) + 1; sendRaw(pid, { t: 'ack', ids: [m.id], read: false }); if (document.hidden) document.title = '● Chit'; }
@@ -417,7 +445,7 @@ function onData(conn, d) {
     for (const m of c.msgs) if (m.out && (d.ids || []).includes(m.id)) { const nx = d.read ? 'read' : 'delivered'; if (m.st !== 'read') { m.st = nx; ch = true; } }
     if (ch) { save(); renderList(); if (cur === pid) renderMsgs(false); }
   } else if (d.t === 'typing') {
-    clearTimeout(typing[pid]); typing[pid] = setTimeout(() => { delete typing[pid]; renderList(); if (cur === pid) renderHeader(); }, 3000);
+    clearTimeout(typing[pid]); typKind[pid] = d.k; typing[pid] = setTimeout(() => { delete typing[pid]; renderList(); if (cur === pid) renderHeader(); }, 3000);
     renderList(); if (cur === pid) renderHeader();
   }
 }
@@ -456,7 +484,7 @@ function attachMedia() {
   call.t0 = Date.now(); call.timer = setInterval(callUI, 1000); callUI();
 }
 async function startCall(video) {
-  if (call) return toast('Sedang dalam panggilan');
+  if (call) return toast('Sedang dalam panggilan'); cancelRec(); stopPlayer();
   const pid = cur; if (!pid || !isOpen(pid)) return toast('Tidak tersambung');
   const c = call = { pid, video, state: 'calling', stream: null };   // dipasang sebelum minta izin agar panggilan masuk bersamaan terdeteksi
   try { c.stream = await getMedia(video); } catch (e) { if (call === c) call = null; return toast(e.message); }
@@ -896,7 +924,7 @@ $('#moreBtn').onclick = e => openMenu(e.currentTarget, [
     const c = chatOf(cur); if (!c) return;
     const dlg = mountDialog([el('h2', {}, 'Hapus chat?'), el('p', {}, 'Riwayat chat dengan ' + c.name + ' dihapus dari perangkat ini.'),
       el('div', { class: 'dialog-buttons' },
-        el('button', { class: 'Button smaller danger', type: 'button', onclick: () => { closeDialog(dlg); conns[cur]?.pc.close(); S.chats = S.chats.filter(x => x !== c); save(); closeChat(); } }, 'Hapus'),
+        el('button', { class: 'Button smaller danger', type: 'button', onclick: () => { closeDialog(dlg); conns[cur]?.pc.close(); c.msgs.forEach(m => dropMedia(c.pid, m)); S.chats = S.chats.filter(x => x !== c); save(); closeChat(); } }, 'Hapus'),
         el('button', { class: 'Button smaller translucent', type: 'button', onclick: () => closeDialog(dlg) }, 'Batal'))], 'confirm');
     dlg.addEventListener('dismiss', () => closeDialog(dlg));
   } }], true);
@@ -908,7 +936,7 @@ $('#cCam').onclick = e => { const t = call?.stream?.getVideoTracks()[0]; if (t) 
 $('#cEnd').onclick = () => { if (call) { sendRaw(call.pid, { t: 'hangup' }); endCall(); } };
 $('#downBtn').onclick = () => { const sc = $('#msgs'); sc.style.scrollBehavior = 'smooth'; sc.scrollTop = sc.scrollHeight; downUnread = 0; updateDown(); };
 $('#msgs').addEventListener('scroll', updateDown, { passive: true });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (overlay) closeModal(); else if (menuEl) closeMenu(); else if (cur) closeChat(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (closeViewer()) return; if (rec) cancelRec(); else if (overlay) closeModal(); else if (menuEl) closeMenu(); else if (cur) closeChat(); } });
 addEventListener('beforeunload', () => Object.values(conns).forEach(c => c.pc.close()));
 
 // Ikon pada tombol statis, riak pada semua tombol berriak
@@ -921,8 +949,17 @@ $('#searchIcon').innerHTML = ICON.search;
 const UA = navigator.userAgent;
 document.body.classList.toggle('is-ios', /iPad|iPhone|iPod/.test(UA));
 document.body.classList.toggle('is-android', /Android/.test(UA));
-const setVh = () => document.documentElement.style.setProperty('--vh', innerHeight * 0.01 + 'px');
-setVh(); addEventListener('resize', setVh);
+/* Papan ketik layar sentuh bisa hanya mengecilkan "visual viewport" lalu menggeser halaman ke atas, sehingga header chat
+   hilang. Karena itu tinggi dan posisi #Main mengikuti bagian layar yang benar-benar terlihat. */
+const vv = window.visualViewport;
+const setVh = () => {
+  if (vv && vv.scale > 1.01) return;                                     // sedang diperbesar dengan cubitan
+  const sc = $('#msgs'), near = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 140, rs = document.documentElement.style;
+  if (scrollY && !overlay) scrollTo(0, 0);
+  rs.setProperty('--vh', (vv ? vv.height : innerHeight) * 0.01 + 'px'); rs.setProperty('--vv-top', (vv ? vv.offsetTop : 0) + 'px');
+  if (near && cur) { sc.style.scrollBehavior = 'auto'; sc.scrollTop = sc.scrollHeight; sc.style.scrollBehavior = ''; }
+};
+setVh(); addEventListener('resize', setVh); vv?.addEventListener('resize', setVh); vv?.addEventListener('scroll', setVh);
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) document.body.classList.add('no-page-transitions', 'no-message-sending-animations', 'no-context-menu-animations', 'no-message-composer-animations');
 
 // Variabel CSS yang di Telegram Web A diisi JavaScript saat berjalan
@@ -944,7 +981,11 @@ if (matchMedia('(prefers-reduced-motion: reduce)').matches) document.body.classL
   } catch (_) {}
 })();
 // Daftar pesan menyisakan ruang sebesar footer (composer atau bilah offline), yang tingginya bisa berubah
-if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--footer-h', $('#footer').offsetHeight + 'px')).observe($('#footer'));
+if (window.ResizeObserver) new ResizeObserver(() => {
+  const sc = $('#msgs'), near = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 140;
+  document.documentElement.style.setProperty('--footer-h', $('#footer').offsetHeight + 'px');
+  if (near) { sc.style.scrollBehavior = 'auto'; sc.scrollTop = sc.scrollHeight; }
+}).observe($('#footer'));
 
 /* ---------- Mulai ---------- */
 applyTheme(); render();

@@ -21,5 +21,14 @@
  "dcheck": "message-read",
  "clock": "message-pending",
  "smile": "smile",
- "attach": "attach"
+ "attach": "attach",
+ "photo": "media",
+ "document": "document",
+ "download": "download",
+ "play": "play",
+ "pause": "pause",
+ "quote": "quote",
+ "reply": "reply",
+ "round": "round-video",
+ "bluetooth": "bluetooth"
 }

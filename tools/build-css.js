@@ -38,12 +38,15 @@ const FILES = [
   'components/middle/message/Message.scss', 'components/middle/message/MessageMeta.scss',
   'components/middle/ScrollDownButton.module.scss', 'components/middle/FloatingActionButtons.module.scss',
   'components/common/Composer.scss',
+  'components/common/PeerColorWrapper.module.scss', 'components/common/embedded/EmbeddedMessage.scss',
+  'components/middle/composer/ComposerEmbeddedMessage.scss', 'components/middle/composer/VoiceRecordBar.module.scss',
+  'components/middle/composer/RoundVideoRecorder.module.scss', 'components/common/Audio.scss', 'components/middle/message/RoundVideo.scss',
 ];
 
 function words(file) {
   return new Set((fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '').match(/[A-Za-z_][\w-]*/g) || []);
 }
-const used = new Set([...words(path.join(SRC, 'app.js')), ...words(path.join(SRC, 'body.html')), ...words(path.join(SRC, 'used-extra.txt'))]);
+const used = new Set([...words(path.join(SRC, 'app.js')), ...words(path.join(SRC, 'media.js')), ...words(path.join(SRC, 'body.html')), ...words(path.join(SRC, 'used-extra.txt'))]);
 
 // CSS Modules: aplikasi asli menghasilkan nama kelas ber-hash; di sini tiap kelas lokal diberi awalan nama modul
 // (mis. .badge menjadi .ChatBadge_badge). Kelas di dalam :global(...) tidak diubah.

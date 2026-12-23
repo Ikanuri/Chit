@@ -74,6 +74,7 @@ out = [
     '<script>\n' + read('vendor', 'qrcode.js').rstrip('\n') + '\n</script>',
     '<script>\n' + read('vendor', 'jsQR.js').rstrip('\n') + '\n</script>',
     '<script>\n' + assets_js + '\n</script>',
+    '<script>\n' + read('media.js').rstrip('\n') + '\n</script>',
     '<script>\n' + read('app.js').rstrip('\n') + '\n</script>',
     '</body>',
     '</html>',
