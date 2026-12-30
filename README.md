@@ -69,6 +69,8 @@ python3 tools/build.py
 
 Folder [`android/`](android/) berisi versi eksperimental yang menyambung lewat Tor atau Bluetooth, sehingga pairing cukup sekali. Versi web tidak bergantung padanya.
 
+Ada juga percobaan [`android-telegram/`](android-telegram/): antarmuka Telegram Android asli dengan server lokal, belum bisa tersambung ke HP lain.
+
 ## Lisensi
 
 Chit dirilis dengan **GNU General Public License versi 3 atau yang lebih baru** (GPL-3.0-or-later); lihat [LICENSE](LICENSE). Pilihan ini diperlukan karena Chit memuat stylesheet, variabel tema, dan struktur markup dari [Telegram Web A](https://github.com/Ajaxy/telegram-tt) (hak cipta Alexander Zinchuk, GPL-3.0-or-later). Siapa pun yang membagikan Chit atau turunannya wajib menyertakan kode sumbernya dengan lisensi yang sama.
