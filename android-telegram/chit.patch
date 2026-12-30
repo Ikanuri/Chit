@@ -1,3 +1,16 @@
+diff --git a/TMessagesProj/build.gradle b/TMessagesProj/build.gradle
+index 1bbc8b8..aa4cc6b 100644
+--- a/TMessagesProj/build.gradle
++++ b/TMessagesProj/build.gradle
+@@ -48,6 +48,8 @@ configurations.all {
+ dependencies {
+     testImplementation 'junit:junit:4.13.2'
+     implementation 'androidx.core:core:1.16.0'
++    compileOnly files('libs/chit-tor.aar') // dikemas oleh modul aplikasi
++    implementation 'androidx.localbroadcastmanager:localbroadcastmanager:1.1.0'
+     // Used directly (MutableIntList etc.). Since AGP 9 the compile classpath is no longer aligned
+     // with the runtime one, so the version that ships in the APK has to be declared here.
+     implementation 'androidx.collection:collection:1.4.2'
 diff --git a/TMessagesProj/config/release/AndroidManifest_standalone.xml b/TMessagesProj/config/release/AndroidManifest_standalone.xml
 index 53e0fa7..ce573ed 100644
 --- a/TMessagesProj/config/release/AndroidManifest_standalone.xml
@@ -14,19 +27,18 @@ index 53e0fa7..ce573ed 100644
          android:icon="@mipmap/ic_launcher_sa"
          android:roundIcon="@mipmap/ic_launcher_sa"
 diff --git a/TMessagesProj/src/main/AndroidManifest.xml b/TMessagesProj/src/main/AndroidManifest.xml
-index b5f91de..c5b6a07 100644
+index b5f91de..aa1b2ba 100644
 --- a/TMessagesProj/src/main/AndroidManifest.xml
 +++ b/TMessagesProj/src/main/AndroidManifest.xml
-@@ -21,7 +21,7 @@
- 
-     <uses-permission android:name="android.permission.READ_CLIPBOARD"/>
+@@ -23,6 +23,7 @@
      <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
--    <uses-permission android:name="android.permission.INTERNET" />
-+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+     <uses-permission android:name="android.permission.INTERNET" />
      <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
++    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
      <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
      <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-@@ -258,42 +258,13 @@
+     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+@@ -258,42 +259,13 @@
              <intent-filter>
                  <action android:name="android.intent.action.VIEW"/>
                  <category android:name="android.intent.category.DEFAULT"/>
@@ -71,7 +83,7 @@ index b5f91de..c5b6a07 100644
              </intent-filter>
              <intent-filter>
                  <action android:name="org.telegram.messenger.CREATE_STICKER_PACK"/>
-@@ -314,8 +285,8 @@
+@@ -314,8 +286,8 @@
              <intent-filter>
                  <action android:name="android.intent.action.VIEW"/>
                  <category android:name="android.intent.category.DEFAULT"/>
@@ -82,7 +94,7 @@ index b5f91de..c5b6a07 100644
              </intent-filter>
          </activity-alias>
          <activity
-@@ -349,7 +320,7 @@
+@@ -349,7 +321,7 @@
                  <action android:name="android.intent.action.VIEW" />
                  <category android:name="android.intent.category.BROWSABLE" />
                  <category android:name="android.intent.category.DEFAULT" />
@@ -91,9 +103,20 @@ index b5f91de..c5b6a07 100644
              </intent-filter>
          </activity>
          <activity
+@@ -743,6 +715,10 @@
+             android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
+             android:value="org.telegram.messenger.chromecast.ChromecastOptionsProvider" />
+ 
++        <service android:name="org.telegram.chit.ChitService" android:exported="false" android:foregroundServiceType="specialUse">
++            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Menerima pesan peer-to-peer lewat Tor" />
++        </service>
++        <service android:name="org.torproject.jni.TorService" android:exported="false" />
+     </application>
+ 
+ </manifest>
 diff --git a/TMessagesProj/src/main/java/org/telegram/chit/ChitNet.java b/TMessagesProj/src/main/java/org/telegram/chit/ChitNet.java
 new file mode 100644
-index 0000000..9851674
+index 0000000..80f0c8e
 --- /dev/null
 +++ b/TMessagesProj/src/main/java/org/telegram/chit/ChitNet.java
 @@ -0,0 +1,23 @@
@@ -113,22 +136,281 @@ index 0000000..9851674
 +    public static int native_getCurrentDatacenterId(int a) { return 1; }
 +    public static long native_getCurrentAuthKeyId(int a) { return 1; }
 +    public static int native_getTimeDifference(int a) { return 0; }
-+    public static int native_getConnectionState(int a) { return ConnectionsManager.ConnectionStateConnected; }
++    public static int native_getConnectionState(int a) { return ChitService.ready ? ConnectionsManager.ConnectionStateConnected : ConnectionsManager.ConnectionStateConnecting; }
 +    public static int native_isTestBackend(int a) { return 0; }
 +    public static void native_cancelRequest(int a, int token, boolean notify) { ConnectionsManager.onRequestClear(a, token, true); }
 +    public static long native_checkProxy(int a, String address, int port, String user, String password, String secret, RequestTimeDelegate d) { return 0; }
 +    /** Sisa panggilan mesin jaringan: tidak berarti apa-apa tanpa server. */
 +    public static void ignore(Object... args) { }
 +}
+diff --git a/TMessagesProj/src/main/java/org/telegram/chit/ChitPairActivity.java b/TMessagesProj/src/main/java/org/telegram/chit/ChitPairActivity.java
+new file mode 100644
+index 0000000..17ee8d9
+--- /dev/null
++++ b/TMessagesProj/src/main/java/org/telegram/chit/ChitPairActivity.java
+@@ -0,0 +1,253 @@
++/*
++ * Chit: layar "Kontak baru" dengan kode undangan. GPL-2.0-or-later.
++ */
++package org.telegram.chit;
++
++import android.content.Context;
++import android.content.Intent;
++import android.graphics.Bitmap;
++import android.graphics.drawable.BitmapDrawable;
++import android.graphics.drawable.GradientDrawable;
++import android.os.Bundle;
++import android.text.InputType;
++import android.util.TypedValue;
++import android.view.Gravity;
++import android.view.View;
++import android.widget.EditText;
++import android.widget.ImageView;
++import android.widget.LinearLayout;
++import android.widget.ScrollView;
++import android.widget.TextView;
++
++import com.google.zxing.BarcodeFormat;
++import com.google.zxing.common.BitMatrix;
++import com.google.zxing.qrcode.QRCodeWriter;
++
++import org.telegram.messenger.AndroidUtilities;
++import org.telegram.messenger.R;
++import org.telegram.ui.ActionBar.ActionBar;
++import org.telegram.ui.ActionBar.BaseFragment;
++import org.telegram.ui.ActionBar.Theme;
++import org.telegram.ui.CameraScanActivity;
++import org.telegram.ui.ChatActivity;
++import org.telegram.ui.Components.BulletinFactory;
++import org.telegram.ui.Components.LayoutHelper;
++import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
++
++import static org.telegram.messenger.AndroidUtilities.dp;
++
++public class ChitPairActivity extends BaseFragment implements ChitService.Listener {
++    private TextView status, codeView;
++    private EditText nameField, codeField;
++    private ImageView qr;
++    private LinearLayout made;
++    private ButtonWithCounterView joinButton;
++    private String code = "";
++    private boolean joining, invited;
++
++    @Override
++    public View createView(Context context) {
++        actionBar.setBackButtonImage(R.drawable.ic_ab_back);
++        actionBar.setTitle("Kontak baru");
++        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
++            @Override
++            public void onItemClick(int id) {
++                if (id == -1) finishFragment();
++            }
++        });
++
++        LinearLayout root = new LinearLayout(context);
++        root.setOrientation(LinearLayout.VERTICAL);
++        root.setPadding(dp(12), dp(12), dp(12), dp(24));
++        ScrollView scroll = new ScrollView(context);
++        scroll.setFillViewport(true);
++        scroll.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
++        scroll.addView(root);
++
++        LinearLayout me = card(context, root, "Namamu");
++        nameField = field(context, "Nama yang dilihat temanmu");
++        nameField.setText(ChitServer.name());
++        me.addView(nameField, LayoutHelper.createLinear(-1, 48));
++        status = text(context, "", 13, Theme.key_windowBackgroundWhiteGrayText);
++        me.addView(status, LayoutHelper.createLinear(-1, -2, 0, 8, 0, 0));
++
++        LinearLayout invite = card(context, root, "Undang teman");
++        invite.addView(text(context, "Buat kode, lalu minta temanmu memindai atau menempelnya. Cukup sekali; setelah itu kalian tersambung sendiri.", 14, Theme.key_windowBackgroundWhiteGrayText));
++        made = new LinearLayout(context);
++        made.setOrientation(LinearLayout.VERTICAL);
++        made.setVisibility(View.GONE);
++        qr = new ImageView(context);
++        qr.setPadding(dp(12), dp(12), dp(12), dp(12));
++        qr.setBackground(round(0xffffffff, 12));
++        qr.setContentDescription("QR kode undangan");
++        made.addView(qr, LayoutHelper.createLinear(232, 232, Gravity.CENTER_HORIZONTAL, 0, 14, 0, 0));
++        codeView = text(context, "", 13, Theme.key_windowBackgroundWhiteBlackText);
++        codeView.setTextIsSelectable(true);
++        made.addView(codeView, LayoutHelper.createLinear(-1, -2, 0, 12, 0, 0));
++        LinearLayout row = new LinearLayout(context);
++        row.addView(button(context, "Salin", false, v -> {
++            AndroidUtilities.addToClipboard(code);
++            BulletinFactory.of(this).createCopyBulletin("Kode disalin").show();
++        }), LayoutHelper.createLinear(0, 44, 1f, 0, 0, 4, 0));
++        row.addView(button(context, "Bagikan", false, v -> {
++            Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, code);
++            getParentActivity().startActivity(Intent.createChooser(i, "Bagikan kode"));
++        }), LayoutHelper.createLinear(0, 44, 1f, 4, 0, 0, 0));
++        made.addView(row, LayoutHelper.createLinear(-1, -2, 0, 12, 0, 0));
++        invite.addView(made);
++        invite.addView(button(context, "Buat kode undangan", true, v -> invite()), LayoutHelper.createLinear(-1, 46, 0, 14, 0, 0));
++
++        LinearLayout join = card(context, root, "Punya kode dari teman?");
++        codeField = field(context, "Tempel kode undangan");
++        codeField.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
++        join.addView(codeField, LayoutHelper.createLinear(-1, 48));
++        LinearLayout row2 = new LinearLayout(context);
++        row2.addView(button(context, "Pindai QR", false, v -> scan()), LayoutHelper.createLinear(0, 46, 1f, 0, 0, 4, 0));
++        joinButton = button(context, "Sambungkan", true, v -> join());
++        row2.addView(joinButton, LayoutHelper.createLinear(0, 46, 1f, 4, 0, 0, 0));
++        join.addView(row2, LayoutHelper.createLinear(-1, -2, 0, 12, 0, 0));
++
++        onTorStatus();
++        return fragmentView = scroll;
++    }
++
++    private LinearLayout card(Context c, LinearLayout root, String title) {
++        LinearLayout l = new LinearLayout(c);
++        l.setOrientation(LinearLayout.VERTICAL);
++        l.setPadding(dp(16), dp(14), dp(16), dp(16));
++        l.setBackground(round(Theme.getColor(Theme.key_windowBackgroundWhite), 16));
++        TextView t = text(c, title, 15, Theme.key_windowBackgroundWhiteBlueHeader);
++        t.setTypeface(AndroidUtilities.bold());
++        l.addView(t, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 8));
++        root.addView(l, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 12));
++        return l;
++    }
++
++    private static GradientDrawable round(int color, int radius) {
++        GradientDrawable d = new GradientDrawable();
++        d.setColor(color);
++        d.setCornerRadius(dp(radius));
++        return d;
++    }
++
++    private TextView text(Context c, String s, int size, int colorKey) {
++        TextView t = new TextView(c);
++        t.setText(s);
++        t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, size);
++        t.setTextColor(Theme.getColor(colorKey));
++        return t;
++    }
++
++    private EditText field(Context c, String hint) {
++        EditText e = new EditText(c);
++        e.setHint(hint);
++        e.setSingleLine(true);
++        e.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
++        e.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
++        e.setHintTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteHintText));
++        e.setBackground(round(Theme.getColor(Theme.key_windowBackgroundGray), 12));
++        e.setPadding(dp(14), 0, dp(14), 0);
++        return e;
++    }
++
++    private ButtonWithCounterView button(Context c, String s, boolean filled, View.OnClickListener click) {
++        ButtonWithCounterView b = new ButtonWithCounterView(c, filled, getResourceProvider());
++        b.setText(s, false);
++        b.setContentDescription(s);
++        b.setRound();
++        b.setOnClickListener(click);
++        return b;
++    }
++
++    /** Nama wajib diisi: tanpa itu semua orang muncul sebagai "Saya" di HP temannya. */
++    private boolean checkReady() {
++        String n = nameField.getText().toString().trim();
++        if (n.isEmpty()) {
++            nameField.requestFocus();
++            AndroidUtilities.shakeView(nameField);
++            onNotice("Isi namamu dulu");
++            return false;
++        }
++        if (!n.equals(ChitServer.name())) ChitServer.get(0).setName(n);
++        if (!ChitService.ready || ChitService.node == null) {
++            onNotice("Tor belum siap, tunggu sebentar");
++            return false;
++        }
++        AndroidUtilities.hideKeyboard(fragmentView);
++        return true;
++    }
++
++    private void invite() {
++        if (!checkReady()) return;
++        code = ChitService.node.invite();
++        invited = true;
++        codeView.setText(code);
++        try {
++            BitMatrix m = new QRCodeWriter().encode(code, BarcodeFormat.QR_CODE, 0, 0);
++            int w = m.getWidth(), h = m.getHeight();
++            int[] px = new int[w * h];
++            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) px[y * w + x] = m.get(x, y) ? 0xff000000 : 0xffffffff;
++            BitmapDrawable d = new BitmapDrawable(fragmentView.getResources(), Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888));
++            d.setFilterBitmap(false);
++            qr.setImageDrawable(d);
++            qr.setScaleType(ImageView.ScaleType.FIT_XY);
++        } catch (Exception e) {
++            qr.setVisibility(View.GONE);
++        }
++        made.setVisibility(View.VISIBLE);
++    }
++
++    private void scan() {
++        CameraScanActivity.showAsSheet(this, false, CameraScanActivity.TYPE_QR, new CameraScanActivity.CameraScanActivityDelegate() {
++            @Override
++            public void didFindQr(String text) {
++                codeField.setText(text);
++                join();
++            }
++        });
++    }
++
++    private void join() {
++        if (joining || codeField.getText().toString().trim().isEmpty() || !checkReady()) return;
++        joining = true;
++        joinButton.setText("Menghubungi…", true);
++        ChitService.node.join(codeField.getText().toString());
++    }
++
++    @Override
++    public void onTorStatus() {
++        if (status == null) return;
++        status.setText(ChitService.torStatus);
++        status.setTextColor(Theme.getColor(ChitService.ready ? Theme.key_windowBackgroundWhiteGreenText : Theme.key_windowBackgroundWhiteGrayText));
++    }
++
++    @Override
++    public void onNotice(String text) {
++        if (joining && !text.startsWith("Menghubungi")) {
++            joining = false;
++            joinButton.setText("Sambungkan", true);
++        }
++        if (fragmentView != null) BulletinFactory.of(this).createSimpleBulletin(R.raw.info, text).show();
++    }
++
++    @Override
++    public void onConnected(long userId, boolean fresh) {
++        if (!fresh && !joining || !joining && !invited) return;
++        Bundle args = new Bundle();
++        args.putLong("user_id", userId);
++        presentFragment(new ChatActivity(args), true);
++    }
++
++    @Override
++    public void onResume() {
++        super.onResume();
++        ChitService.listener = this;
++        onTorStatus();
++    }
++
++    @Override
++    public void onFragmentDestroy() {
++        if (ChitService.listener == this) ChitService.listener = null;
++        super.onFragmentDestroy();
++    }
++}
 diff --git a/TMessagesProj/src/main/java/org/telegram/chit/ChitServer.java b/TMessagesProj/src/main/java/org/telegram/chit/ChitServer.java
 new file mode 100644
-index 0000000..536028c
+index 0000000..0bd994d
 --- /dev/null
 +++ b/TMessagesProj/src/main/java/org/telegram/chit/ChitServer.java
-@@ -0,0 +1,604 @@
+@@ -0,0 +1,933 @@
 +/*
-+ * Chit: server lokal pengganti server Telegram. Semua permintaan dari ConnectionsManager dijawab di dalam aplikasi;
-+ * tidak ada koneksi jaringan. GPL-2.0-or-later, sama seperti Telegram untuk Android.
++ * Chit: server lokal pengganti server Telegram. Semua permintaan dari ConnectionsManager dijawab di dalam aplikasi.
++ * Pesan ke kontak dikirim langsung ke HP-nya lewat Node (Tor), dengan protokol yang sama dengan Chit Tor. GPL-2.0-or-later, sama seperti Telegram untuk Android.
 + */
 +package org.telegram.chit;
 +
@@ -139,8 +421,14 @@ index 0000000..536028c
 +import android.database.sqlite.SQLiteOpenHelper;
 +import android.util.Log;
 +
++import org.json.JSONArray;
++import org.json.JSONException;
++import org.json.JSONObject;
++import org.telegram.messenger.AndroidUtilities;
 +import org.telegram.messenger.ApplicationLoader;
++import org.telegram.messenger.ContactsController;
 +import org.telegram.messenger.MessagesController;
++import org.telegram.messenger.NotificationCenter;
 +import org.telegram.messenger.UserConfig;
 +import org.telegram.messenger.Utilities;
 +import org.telegram.tgnet.SerializedData;
@@ -150,12 +438,16 @@ index 0000000..536028c
 +import org.telegram.tgnet.tl.TL_update;
 +
 +import java.util.ArrayList;
++import java.util.HashMap;
 +import java.util.HashSet;
++import java.util.Set;
++import java.util.UUID;
++import java.util.concurrent.ConcurrentHashMap;
 +
 +public class ChitServer {
 +    private static final String TAG = "ChitServer";
-+    /** Lawan bicara lokal untuk menguji antarmuka; diganti kontak sungguhan saat jalur Tor dipasang. */
-+    public static final long DEMO_ID = 5000000001L;
++    /** Kontak uji dari versi 0.1; dihapus saat memperbarui. */
++    private static final long DEMO_ID = 5000000001L;
 +    private static final int VECTOR = 0x1cb5c415;
 +    private static final ChitServer[] INSTANCES = new ChitServer[UserConfig.MAX_ACCOUNT_COUNT];
 +
@@ -171,14 +463,22 @@ index 0000000..536028c
 +    private final int account;
 +    private final SQLiteDatabase db;
 +    private final HashSet<String> reported = new HashSet<>();
++    private boolean dropDemo;
++    /** Pesan keluar yang belum sampai di HP lawan; dibaca utas antarmuka saat menggambar ikon jam. */
++    private static final Set<Integer> PENDING = ConcurrentHashMap.newKeySet();
++    private final HashMap<Long, Boolean> online = new HashMap<>();
++    /** Pesan yang sudah dikirim pada sambungan sekarang, berurutan, menunggu tanda terima. */
++    private final HashMap<Long, ArrayList<Integer>> inFlight = new HashMap<>();
++    private long lastPresence;
 +
 +    private ChitServer(int account) {
 +        this.account = account;
-+        db = new SQLiteOpenHelper(ApplicationLoader.applicationContext, "chit_server" + account + ".db", null, 1) {
++        db = new SQLiteOpenHelper(ApplicationLoader.applicationContext, "chit_server" + account + ".db", null, 2) {
 +            @Override
 +            public void onCreate(SQLiteDatabase d) {
-+                d.execSQL("CREATE TABLE users(id INTEGER PRIMARY KEY, data BLOB, read_in INTEGER DEFAULT 0, read_out INTEGER DEFAULT 0, pinned INTEGER DEFAULT 0)");
-+                d.execSQL("CREATE TABLE messages(id INTEGER PRIMARY KEY AUTOINCREMENT, dialog INTEGER, outgoing INTEGER, date INTEGER, random_id INTEGER, pts INTEGER, text TEXT, data BLOB)");
++                d.execSQL("CREATE TABLE users(id INTEGER PRIMARY KEY, data BLOB, read_in INTEGER DEFAULT 0, read_out INTEGER DEFAULT 0, pinned INTEGER DEFAULT 0, pid TEXT, last_seen INTEGER DEFAULT 0)");
++                d.execSQL("CREATE TABLE messages(id INTEGER PRIMARY KEY AUTOINCREMENT, dialog INTEGER, outgoing INTEGER, date INTEGER, random_id INTEGER, pts INTEGER, text TEXT, data BLOB, wid TEXT, st INTEGER DEFAULT 0)");
++                d.execSQL("CREATE INDEX messages_wid ON messages(wid)");
 +                d.execSQL("CREATE INDEX messages_dialog ON messages(dialog, id)");
 +                d.execSQL("CREATE TABLE state(k TEXT PRIMARY KEY, v INTEGER)");
 +                d.execSQL("INSERT INTO state VALUES('pts', 1)");
@@ -186,15 +486,31 @@ index 0000000..536028c
 +
 +            @Override
 +            public void onUpgrade(SQLiteDatabase d, int from, int to) {
++                d.execSQL("ALTER TABLE users ADD COLUMN pid TEXT");
++                d.execSQL("ALTER TABLE users ADD COLUMN last_seen INTEGER DEFAULT 0");
++                d.execSQL("ALTER TABLE messages ADD COLUMN wid TEXT");
++                d.execSQL("ALTER TABLE messages ADD COLUMN st INTEGER DEFAULT 0");
++                d.execSQL("UPDATE messages SET st=2");
++                d.execSQL("CREATE INDEX messages_wid ON messages(wid)");
++                d.execSQL("DELETE FROM messages WHERE dialog=" + DEMO_ID);
++                d.execSQL("DELETE FROM users WHERE id=" + DEMO_ID);
++                dropDemo = true;
 +            }
 +        }.getWritableDatabase();
 +        // Mesin jaringan asli memanggil onUpdate berkala; status mengetik, online, dan timer pesan bergantung padanya
-+        if (account == 0) tick();
++        if (account != 0) return;
++        for (long id : ids("SELECT id FROM messages WHERE outgoing=1 AND st=0")) PENDING.add((int) id);
++        if (dropDemo) AndroidUtilities.runOnUIThread(() -> {
++            MessagesController.getInstance(account).deleteDialog(DEMO_ID, 0);
++            ContactsController.getInstance(account).loadContacts(false, 0);
++        }, 3000);
++        tick();
 +    }
 +
 +    private void tick() {
 +        Utilities.stageQueue.postRunnable(() -> {
 +            org.telegram.tgnet.ConnectionsManager.onUpdate(account);
++            presence();
 +            tick();
 +        }, 1000);
 +    }
@@ -212,6 +528,32 @@ index 0000000..536028c
 +        return u;
 +    }
 +
++    /** Nama yang dilihat kontak; kosong selama pengguna belum mengisinya. */
++    static String name() {
++        SharedPreferences p = ApplicationLoader.applicationContext.getSharedPreferences("chit", 0);
++        return (p.getString("first", "") + " " + p.getString("last", "")).trim();
++    }
++
++    void setName(String name) {
++        prefs().edit().putString("first", name).remove("last").commit();
++        profile();
++        TLRPC.User me = createSelf();
++        UserConfig.getInstance(account).setCurrentUser(me);
++        UserConfig.getInstance(account).saveConfig(true);
++        MessagesController.getInstance(account).putUser(me, false);
++        NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.mainUserInfoChanged);
++        NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_NAME);
++    }
++
++    /** Beri tahu Node identitas perangkat ini. */
++    void profile() {
++        String pid = prefs().getString("pid", null);
++        if (pid == null) prefs().edit().putString("pid", pid = UUID.randomUUID().toString().replace("-", "")).commit();
++        String n = name();
++        Node node = ChitService.node;
++        if (node != null) node.setProfile(pid, n.isEmpty() ? "Tanpa nama" : n);
++    }
++
 +    private static TLRPC.TL_user user(long id, String first, String last) {
 +        TLRPC.TL_user u = new TLRPC.TL_user();
 +        u.id = id;
@@ -227,16 +569,6 @@ index 0000000..536028c
 +
 +    private long self() {
 +        return UserConfig.getInstance(account).getClientUserId();
-+    }
-+
-+    private void ensureDemo() {
-+        if (userData(DEMO_ID) != null) return;
-+        TLRPC.TL_user u = user(DEMO_ID, "Chit", "(uji lokal)");
-+        ContentValues v = new ContentValues();
-+        v.put("id", DEMO_ID);
-+        v.put("data", bytes(u));
-+        db.insert("users", null, v);
-+        store(DEMO_ID, false, "Selamat datang di Chit.\n\nIni percakapan uji di dalam HP: tidak ada server dan tidak ada koneksi internet. Pesanmu akan dibalas otomatis, jadi kamu bisa mencoba balas, kutip, edit, dan hapus.", null, null, 0);
 +    }
 +
 +    /* ---------- pintu masuk ---------- */
@@ -280,7 +612,6 @@ index 0000000..536028c
 +            TLRPC.TL_messages_getDialogs r = (TLRPC.TL_messages_getDialogs) o;
 +            TLRPC.TL_messages_dialogs d = new TLRPC.TL_messages_dialogs();
 +            if (r.offset_id == 0 && r.folder_id == 0) {
-+                ensureDemo();
 +                for (long id : dialogIds()) if (!r.exclude_pinned || !pinned(id)) add(id, d.dialogs, d.messages, d.users);
 +            }
 +            return d;
@@ -331,15 +662,21 @@ index 0000000..536028c
 +        if (o instanceof TLRPC.TL_messages_readHistory) {
 +            TLRPC.TL_messages_readHistory r = (TLRPC.TL_messages_readHistory) o;
 +            db.execSQL("UPDATE users SET read_in=MAX(read_in, ?) WHERE id=?", new Object[]{r.max_id, peer(r.peer)});
++            acknowledge(peer(r.peer));
 +            return affected(0);
 +        }
 +        if (o instanceof TLRPC.TL_messages_deleteMessages) {
 +            int n = 0;
-+            for (int id : ((TLRPC.TL_messages_deleteMessages) o).id) n += db.delete("messages", "id=" + id, null);
++            for (int id : ((TLRPC.TL_messages_deleteMessages) o).id) {
++                n += db.delete("messages", "id=" + id, null);
++                PENDING.remove(id);
++            }
 +            return affected(n);
 +        }
 +        if (o instanceof TLRPC.TL_messages_deleteHistory) {
-+            int n = db.delete("messages", "dialog=" + peer(((TLRPC.TL_messages_deleteHistory) o).peer), null);
++            long dialog = peer(((TLRPC.TL_messages_deleteHistory) o).peer);
++            for (long id : ids("SELECT id FROM messages WHERE st=0 AND outgoing=1 AND dialog=" + dialog)) PENDING.remove((int) id);
++            int n = db.delete("messages", "dialog=" + dialog, null);
 +            TLRPC.TL_messages_affectedHistory a = new TLRPC.TL_messages_affectedHistory();
 +            a.pts = pts(n);
 +            a.pts_count = n;
@@ -359,7 +696,7 @@ index 0000000..536028c
 +            f.full_user.settings = new TLRPC.TL_peerSettings();
 +            f.full_user.notify_settings = new TLRPC.TL_peerNotifySettings();
 +            f.full_user.can_pin_message = true;
-+            f.full_user.about = u.id == self() ? prefs().getString("about", "") : "Percakapan uji di dalam aplikasi, tanpa jaringan.";
++            f.full_user.about = u.id == self() ? prefs().getString("about", "") : "Tersambung langsung lewat Tor.";
 +            f.full_user.flags |= 2;
 +            f.users.add(u);
 +            return f;
@@ -373,7 +710,6 @@ index 0000000..536028c
 +            return v;
 +        }
 +        if (o instanceof TLRPC.TL_contacts_getContacts) {
-+            ensureDemo();
 +            TLRPC.TL_contacts_contacts c = new TLRPC.TL_contacts_contacts();
 +            for (long id : userIds()) {
 +                TLRPC.TL_contact x = new TLRPC.TL_contact();
@@ -385,6 +721,34 @@ index 0000000..536028c
 +            c.saved_count = c.contacts.size();
 +            return c;
 +        }
++        if (o instanceof TLRPC.TL_messages_setTyping) {
++            TLRPC.TL_messages_setTyping r = (TLRPC.TL_messages_setTyping) o;
++            if (r.action instanceof TLRPC.TL_sendMessageTypingAction) sendTo(peer(r.peer), json("t", "typing"));
++            return new TLRPC.TL_boolTrue();
++        }
++        if (o instanceof TLRPC.TL_contacts_deleteContacts) {
++            TLRPC.TL_updates u = new TLRPC.TL_updates();
++            u.date = now();
++            for (TLRPC.InputUser i : ((TLRPC.TL_contacts_deleteContacts) o).id) {
++                String pid = pidOf(i.user_id);
++                if (pid == null) continue;
++                Node node = ChitService.node;
++                if (node == null) return null;
++                node.remove(pid);
++                online.remove(i.user_id);
++                TLRPC.User x = user(i.user_id);
++                x.contact = x.mutual_contact = false;
++                ContentValues v = new ContentValues();
++                v.put("data", bytes(x));
++                v.putNull("pid");
++                db.update("users", v, "id=" + i.user_id, null);
++                for (long id : ids("SELECT id FROM messages WHERE st=0 AND outgoing=1 AND dialog=" + i.user_id)) PENDING.remove((int) id);
++                db.execSQL("UPDATE messages SET st=1 WHERE dialog=" + i.user_id);
++                u.users.add(x);
++            }
++            return u;
++        }
++        if (o instanceof TLRPC.TL_contacts_block) return null;   // belum didukung; jangan pura-pura berhasil
 +        if (o instanceof TL_account.updateProfile) {
 +            TL_account.updateProfile r = (TL_account.updateProfile) o;
 +            SharedPreferences.Editor e = prefs().edit();
@@ -392,6 +756,7 @@ index 0000000..536028c
 +            if ((r.flags & 2) != 0) e.putString("last", r.last_name);
 +            if ((r.flags & 4) != 0) e.putString("about", r.about);
 +            e.commit();
++            profile();
 +            return createSelf();
 +        }
 +        return null;
@@ -404,8 +769,21 @@ index 0000000..536028c
 +        try (Cursor c = db.rawQuery("SELECT id FROM messages WHERE outgoing=1 AND random_id=" + r.random_id, null)) {
 +            if (c.moveToFirst()) return sent(message(c.getInt(0)));   // permintaan yang diulang tidak boleh menggandakan pesan
 +        }
-+        TLRPC.Message m = store(dialog, true, r.message, r.reply_to, r.entities, r.random_id);
-+        if (dialog == DEMO_ID) echo(m);
++        boolean toSelf = dialog == self();
++        if (!toSelf && pidOf(dialog) == null) return null;   // kontak sudah dihapus
++        TLRPC.TL_message m = new TLRPC.TL_message();
++        m.message = r.message;
++        m.flags = 256;
++        if (toSelf && !r.entities.isEmpty()) {   // format teks tidak ikut terkirim ke kontak, jadi tidak ditampilkan juga
++            m.entities = r.entities;
++            m.flags |= 128;
++        }
++        reply(m, r.reply_to);
++        save(m, dialog, true, r.message, r.random_id, UUID.randomUUID().toString().replace("-", ""), toSelf ? 2 : 0);
++        if (!toSelf) {
++            PENDING.add(m.id);
++            flush(dialog);
++        }
 +        return sent(m);
 +    }
 +
@@ -423,6 +801,11 @@ index 0000000..536028c
 +    private TLObject edit(TLRPC.TL_messages_editMessage r) {
 +        TLRPC.Message m = message(r.id);
 +        if (m == null || !m.out || r.message == null) return null;
++        long dialog = m.peer_id.user_id;
++        ArrayList<Integer> sent = inFlight.get(dialog);
++        // pesan yang sudah berangkat tidak bisa ditarik; hanya antrean yang boleh diubah
++        if (dialog != self() && (!PENDING.contains(m.id) || sent != null && sent.contains(m.id))) return null;
++        if (dialog != self()) r.entities.clear();
 +        m.message = r.message;
 +        m.entities = r.entities;
 +        m.flags = TLObject.setFlag(m.flags, 128, !m.entities.isEmpty()) | 32768;
@@ -435,84 +818,309 @@ index 0000000..536028c
 +        u.message = m;
 +        u.pts = pts(1);
 +        u.pts_count = 1;
-+        return updates(u);
++        return updates(dialog, u);
 +    }
 +
-+    /** Lawan bicara uji: membaca, mengetik, lalu membalas dengan mengutip pesanmu. */
-+    private void echo(TLRPC.Message m) {
-+        final int id = m.id;
-+        final String text = m.message;
-+        Utilities.stageQueue.postRunnable(() -> {
-+            db.execSQL("UPDATE users SET read_out=MAX(read_out, ?) WHERE id=?", new Object[]{id, DEMO_ID});
-+            TL_update.TL_updateReadHistoryOutbox read = new TL_update.TL_updateReadHistoryOutbox();
-+            read.peer = tlPeer(DEMO_ID);
-+            read.max_id = id;
-+            read.pts = pts(1);
-+            read.pts_count = 1;
-+            TL_update.TL_updateUserTyping typing = new TL_update.TL_updateUserTyping();
-+            typing.user_id = DEMO_ID;
-+            typing.action = new TLRPC.TL_sendMessageTypingAction();
-+            push(updates(read));
-+            push(updates(typing));
-+        }, 700);
-+        Utilities.stageQueue.postRunnable(() -> {
-+            if (message(id) == null) return;
-+            TLRPC.TL_inputReplyToMessage reply = new TLRPC.TL_inputReplyToMessage();
-+            reply.reply_to_msg_id = id;
-+            TL_update.TL_updateNewMessage n = new TL_update.TL_updateNewMessage();
-+            n.message = store(DEMO_ID, false, "Diterima: " + text, reply, null, 0);
-+            n.pts = pts(0);
-+            n.pts_count = 1;
-+            TL_update.TL_updateUserTyping stop = new TL_update.TL_updateUserTyping();
-+            stop.user_id = DEMO_ID;
-+            stop.action = new TLRPC.TL_sendMessageCancelAction();
-+            push(updates(stop));
-+            push(updates(n));
-+        }, 2400);
++    /* ---------- jalur ke HP lain ---------- */
++
++    /** Ikon jam: pesan masih menunggu di HP ini karena kontak belum tersambung. */
++    public static boolean isPending(int messageId) {
++        return PENDING.contains(messageId);
++    }
++
++    private String pidOf(long id) {
++        try (Cursor c = db.rawQuery("SELECT pid FROM users WHERE id=" + id, null)) {
++            return c.moveToFirst() ? c.getString(0) : null;
++        }
++    }
++
++    private long idOf(String pid) {
++        try (Cursor c = db.rawQuery("SELECT id FROM users WHERE pid=?", new String[]{pid})) {
++            return c.moveToFirst() ? c.getLong(0) : 0;
++        }
++    }
++
++    private boolean sendTo(long id, JSONObject o) {
++        Node node = ChitService.node;
++        String pid = pidOf(id);
++        return node != null && pid != null && Boolean.TRUE.equals(online.get(id)) && node.send(pid, o.toString());
++    }
++
++    synchronized void onStatus(String pid, String name, boolean on) {
++        long id = idOf(pid);
++        boolean fresh = id == 0;
++        if (fresh) {
++            if (!on) return;
++            do id = 1000000000L + (Utilities.random.nextLong() >>> 1) % 3000000000L; while (id == self() || userData(id) != null);
++        }
++        if (name == null || name.trim().isEmpty()) name = "Tanpa nama";
++        ContentValues v = new ContentValues();
++        v.put("data", bytes(user(id, name, "")));
++        v.put("last_seen", now());
++        if (fresh) {
++            v.put("id", id);
++            v.put("pid", pid);
++            db.insertOrThrow("users", null, v);
++        } else {
++            db.update("users", v, "id=" + id, null);
++        }
++        online.put(id, on);
++        inFlight.remove(id);
++        push(presenceOf(id));
++        final long uid = id;
++        if (fresh) {
++            TLRPC.TL_messageService m = new TLRPC.TL_messageService();
++            m.action = new TLRPC.TL_messageActionCustomAction();
++            m.action.message = name + " tersambung. Pesan dikirim langsung antar HP lewat Tor.";
++            m.flags = 256;
++            received(save(m, uid, false, "", 0, null, 1), uid);
++            AndroidUtilities.runOnUIThread(() -> ContactsController.getInstance(account).loadContacts(false, 0));
++        }
++        if (on) {
++            sendTo(uid, json("t", "caps", "media", 0));   // belum bisa menerima media
++            flush(uid);
++            acknowledge(uid);
++            AndroidUtilities.runOnUIThread(() -> {
++                if (ChitService.listener != null) ChitService.listener.onConnected(uid, fresh);
++            });
++        }
++    }
++
++    /** Kirim semua pesan yang belum diterima, urut. Yang sudah dikirim pada sambungan ini tidak diulang. */
++    private void flush(long dialog) {
++        if (!Boolean.TRUE.equals(online.get(dialog))) return;
++        ArrayList<Integer> sent = inFlight.get(dialog);
++        if (sent == null) inFlight.put(dialog, sent = new ArrayList<>());
++        for (long id : ids("SELECT id FROM messages WHERE st=0 AND outgoing=1 AND dialog=" + dialog + " ORDER BY id")) {
++            if (sent.contains((int) id)) continue;
++            TLRPC.Message m = message((int) id);
++            JSONObject o = json("t", "msg", "id", wid((int) id), "text", m.message, "ts", m.date * 1000L);
++            if (m.reply_to != null && m.reply_to.reply_to_msg_id != 0) {
++                TLRPC.Message r = message(m.reply_to.reply_to_msg_id);
++                if (r != null && wid(r.id) != null) {
++                    boolean q = m.reply_to.quote;
++                    JSONObject re = json("id", wid(r.id), "own", r.out, "text", clip(q ? m.reply_to.quote_text : r.message, 1024));
++                    if (q) {
++                        put(re, "q", true);
++                        put(re, "off", m.reply_to.quote_offset);
++                    }
++                    put(o, "re", re);
++                }
++            }
++            if (!sendTo(dialog, o)) return;
++            sent.add((int) id);
++        }
++    }
++
++    /** Beri tahu pengirim pesan mana yang sudah dibaca; ditunda sampai tersambung bila sedang putus. */
++    private void acknowledge(long dialog) {
++        int max = 0;
++        try (Cursor c = db.rawQuery("SELECT read_in FROM users WHERE id=" + dialog, null)) {
++            if (c.moveToFirst()) max = c.getInt(0);
++        }
++        ArrayList<Long> list = ids("SELECT id FROM messages WHERE outgoing=0 AND st=0 AND dialog=" + dialog + " AND id<=" + max + " ORDER BY id");
++        for (int i = 0; i < list.size(); i += 200) {
++            JSONArray w = new JSONArray();
++            StringBuilder in = new StringBuilder();
++            for (long id : list.subList(i, Math.min(list.size(), i + 200))) {
++                w.put(wid((int) id));
++                in.append(in.length() == 0 ? "" : ",").append(id);
++            }
++            if (!sendTo(dialog, json("t", "ack", "ids", w, "read", true))) return;
++            db.execSQL("UPDATE messages SET st=1 WHERE id IN (" + in + ")");
++        }
++    }
++
++    synchronized void onFrame(String pid, JSONObject d) {
++        long dialog = idOf(pid);
++        if (dialog == 0) return;
++        switch (d.optString("t")) {
++            case "msg": {
++                String wid = clip(d.optString("id"), 40);
++                if (wid.isEmpty()) return;
++                if (d.has("media")) {
++                    sendTo(dialog, json("t", "fack", "id", wid, "gone", true));
++                    return;
++                }
++                String text = clip(d.optString("text"), 4000);
++                if (text.trim().isEmpty()) return;
++                try (Cursor c = db.rawQuery("SELECT m.id<=u.read_in FROM messages m JOIN users u ON u.id=m.dialog WHERE m.outgoing=0 AND m.dialog=" + dialog + " AND m.wid=?", new String[]{wid})) {
++                    if (c.moveToFirst()) {   // kiriman ulang: cukup ulangi tanda terimanya
++                        sendTo(dialog, json("t", "ack", "ids", new JSONArray().put(wid), "read", c.getInt(0) == 1));
++                        return;
++                    }
++                }
++                TLRPC.TL_message m = new TLRPC.TL_message();
++                m.message = text;
++                m.flags = 256;
++                JSONObject re = d.optJSONObject("re");
++                if (re != null) {
++                    // "own" dari sudut pandang pengirim: pesan yang dibalas adalah miliknya
++                    try (Cursor c = db.rawQuery("SELECT id FROM messages WHERE dialog=" + dialog + " AND outgoing=" + (re.optBoolean("own") ? 0 : 1) + " AND wid=?", new String[]{re.optString("id")})) {
++                        if (c.moveToFirst()) {
++                            TLRPC.TL_inputReplyToMessage r = new TLRPC.TL_inputReplyToMessage();
++                            r.reply_to_msg_id = c.getInt(0);
++                            if (re.optBoolean("q")) {
++                                r.quote_text = clip(re.optString("text"), 1024);
++                                r.quote_offset = Math.max(0, Math.min(4000, re.optInt("off")));
++                            }
++                            reply(m, r);
++                        }
++                    }
++                }
++                received(save(m, dialog, false, text, 0, wid, 0), dialog);
++                sendTo(dialog, json("t", "ack", "ids", new JSONArray().put(wid), "read", false));
++                break;
++            }
++            case "ack": {
++                JSONArray w = d.optJSONArray("ids");
++                if (w == null) return;
++                boolean read = d.optBoolean("read");
++                int max = 0;
++                for (int i = 0; i < w.length(); i++) {
++                    try (Cursor c = db.rawQuery("SELECT id FROM messages WHERE outgoing=1 AND dialog=" + dialog + " AND wid=?", new String[]{w.optString(i)})) {
++                        if (c.moveToFirst()) max = Math.max(max, c.getInt(0));
++                    }
++                }
++                if (max > 0) delivered(dialog, max, read);
++                break;
++            }
++            case "typing":
++                push(updates(dialog, typing(dialog, true)));
++                break;
++            case "call":
++                sendTo(dialog, json("t", "reject"));   // panggilan belum didukung
++                break;
++        }
++    }
++
++    /** Sambungan berurutan: tanda terima untuk satu pesan berarti semua yang dikirim sebelumnya juga sudah sampai. */
++    private void delivered(long dialog, int max, boolean read) {
++        ArrayList<Integer> sent = inFlight.get(dialog);
++        HashSet<Integer> done = new HashSet<>();
++        done.add(max);
++        if (sent != null && sent.contains(max)) for (int id : sent) if (id <= max) done.add(id);
++        for (int id : done) {
++            db.execSQL("UPDATE messages SET st=1 WHERE st=0 AND id=" + id);
++            PENDING.remove(id);
++            if (sent != null) sent.remove((Integer) id);
++        }
++        AndroidUtilities.runOnUIThread(() -> NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_SEND_STATE));
++        if (!read) return;
++        db.execSQL("UPDATE users SET read_out=MAX(read_out, ?) WHERE id=?", new Object[]{max, dialog});
++        TL_update.TL_updateReadHistoryOutbox u = new TL_update.TL_updateReadHistoryOutbox();
++        u.peer = tlPeer(dialog);
++        u.max_id = max;
++        u.pts = pts(1);
++        u.pts_count = 1;
++        push(updates(dialog, u));
++    }
++
++    private void received(TLRPC.Message m, long dialog) {
++        push(updates(dialog, typing(dialog, false)));
++        TL_update.TL_updateNewMessage n = new TL_update.TL_updateNewMessage();
++        n.message = m;
++        n.pts = pts(0);
++        n.pts_count = 1;
++        push(updates(dialog, n));
++    }
++
++    private static TLRPC.Update typing(long dialog, boolean on) {
++        TL_update.TL_updateUserTyping t = new TL_update.TL_updateUserTyping();
++        t.user_id = dialog;
++        t.action = on ? new TLRPC.TL_sendMessageTypingAction() : new TLRPC.TL_sendMessageCancelAction();
++        return t;
++    }
++
++    private TLRPC.UserStatus statusOf(long id) {
++        TLRPC.UserStatus s;
++        if (Boolean.TRUE.equals(online.get(id))) {
++            s = new TLRPC.TL_userStatusOnline();
++            s.expires = now() + 150;   // disegarkan berkala; kedaluwarsa sendiri bila aplikasi mati
++        } else {
++            ArrayList<Long> seen = ids("SELECT last_seen FROM users WHERE id=" + id);
++            s = new TLRPC.TL_userStatusOffline();
++            s.expires = seen.isEmpty() ? 0 : seen.get(0).intValue();
++        }
++        return s;
++    }
++
++    private TLRPC.Updates presenceOf(long id) {
++        TL_update.TL_updateUserStatus u = new TL_update.TL_updateUserStatus();
++        u.user_id = id;
++        u.status = statusOf(id);
++        return updates(id, u);
++    }
++
++    private synchronized void presence() {
++        long t = System.currentTimeMillis();
++        if (t - lastPresence < 60000) return;
++        lastPresence = t;
++        for (long id : online.keySet()) {
++            if (!online.get(id)) continue;
++            db.execSQL("UPDATE users SET last_seen=" + now() + " WHERE id=" + id);
++            push(presenceOf(id));
++        }
++    }
++
++    private String wid(int id) {
++        try (Cursor c = db.rawQuery("SELECT wid FROM messages WHERE id=" + id, null)) {
++            return c.moveToFirst() ? c.getString(0) : null;
++        }
++    }
++
++    private static String clip(String s, int n) {
++        return s == null ? "" : s.length() > n ? s.substring(0, n) : s;
++    }
++
++    private static void put(JSONObject o, String k, Object v) {
++        try {
++            o.put(k, v);
++        } catch (JSONException e) {
++            throw new IllegalStateException(e);
++        }
++    }
++
++    private static JSONObject json(Object... kv) {
++        JSONObject o = new JSONObject();
++        for (int i = 0; i < kv.length; i += 2) put(o, (String) kv[i], kv[i + 1]);
++        return o;
 +    }
 +
 +    private void push(TLRPC.Updates u) {
 +        MessagesController.getInstance(account).processUpdates(u, false);
 +    }
 +
-+    private TLRPC.TL_updates updates(TLRPC.Update u) {
++    private TLRPC.TL_updates updates(long dialog, TLRPC.Update u) {
 +        TLRPC.TL_updates r = new TLRPC.TL_updates();
 +        r.updates.add(u);
-+        r.users.add(user(DEMO_ID));
++        TLRPC.User x = user(dialog);
++        if (x != null && dialog != self()) r.users.add(x);
 +        r.users.add(createSelf());
 +        r.date = now();
 +        return r;
 +    }
 +
-+    private synchronized TLRPC.Message store(long dialog, boolean out, String text, TLRPC.InputReplyTo reply, ArrayList<TLRPC.MessageEntity> entities, long random) {
-+        TLRPC.TL_message m = new TLRPC.TL_message();
++    private static void reply(TLRPC.TL_message m, TLRPC.InputReplyTo reply) {
++        if (!(reply instanceof TLRPC.TL_inputReplyToMessage) || reply.reply_to_msg_id == 0) return;
++        TLRPC.TL_messageReplyHeader h = new TLRPC.TL_messageReplyHeader();
++        h.reply_to_msg_id = reply.reply_to_msg_id;
++        h.flags = 16;
++        if (reply.quote_text != null && !reply.quote_text.isEmpty()) {
++            h.quote = true;
++            h.quote_text = reply.quote_text;
++            h.quote_offset = reply.quote_offset;
++            h.flags |= 64 | 1024;
++        }
++        m.reply_to = h;
++        m.flags |= 8;
++    }
++
++    private TLRPC.Message save(TLRPC.Message m, long dialog, boolean out, String text, long random, String wid, int st) {
 +        m.out = out;
 +        m.date = now();
-+        m.message = text;
 +        m.peer_id = tlPeer(dialog);
 +        m.from_id = tlPeer(out ? self() : dialog);
-+        m.flags = 256;
-+        if (entities != null && !entities.isEmpty()) {
-+            m.entities = entities;
-+            m.flags |= 128;
-+        }
-+        if (reply instanceof TLRPC.TL_inputReplyToMessage && reply.reply_to_msg_id != 0) {
-+            TLRPC.TL_messageReplyHeader h = new TLRPC.TL_messageReplyHeader();
-+            h.reply_to_msg_id = reply.reply_to_msg_id;
-+            h.flags = 16;
-+            if (reply.quote_text != null && !reply.quote_text.isEmpty()) {
-+                h.quote = true;
-+                h.quote_text = reply.quote_text;
-+                h.quote_offset = reply.quote_offset;
-+                h.flags |= 64 | 1024;
-+                if (reply.quote_entities != null && !reply.quote_entities.isEmpty()) {
-+                    h.quote_entities = reply.quote_entities;
-+                    h.flags |= 128;
-+                }
-+            }
-+            m.reply_to = h;
-+            m.flags |= 8;
-+        }
 +        ContentValues v = new ContentValues();
 +        v.put("dialog", dialog);
 +        v.put("outgoing", out ? 1 : 0);
@@ -520,6 +1128,8 @@ index 0000000..536028c
 +        v.put("random_id", random);
 +        v.put("pts", pts(1));
 +        v.put("text", text);
++        v.put("wid", wid);
++        v.put("st", st);
 +        m.id = (int) db.insertOrThrow("messages", null, v);
 +        v.clear();
 +        v.put("data", bytes(m));
@@ -634,7 +1244,7 @@ index 0000000..536028c
 +    }
 +
 +    private ArrayList<Long> userIds() {
-+        return ids("SELECT id FROM users");
++        return ids("SELECT id FROM users WHERE pid IS NOT NULL");
 +    }
 +
 +    private boolean pinned(long id) {
@@ -654,6 +1264,7 @@ index 0000000..536028c
 +        SerializedData d = new SerializedData(b);
 +        TLRPC.User u = TLRPC.User.TLdeserialize(d, d.readInt32(true), true);
 +        d.cleanup();
++        u.status = statusOf(id);
 +        return u;
 +    }
 +
@@ -728,6 +1339,254 @@ index 0000000..536028c
 +
 +    private static int now() {
 +        return (int) (System.currentTimeMillis() / 1000);
++    }
++}
+diff --git a/TMessagesProj/src/main/java/org/telegram/chit/ChitService.java b/TMessagesProj/src/main/java/org/telegram/chit/ChitService.java
+new file mode 100644
+index 0000000..d12b1af
+--- /dev/null
++++ b/TMessagesProj/src/main/java/org/telegram/chit/ChitService.java
+@@ -0,0 +1,217 @@
++/*
++ * Chit: menjalankan Tor dan Node di latar depan, supaya pesan tetap masuk saat aplikasi ditutup. GPL-2.0-or-later.
++ */
++package org.telegram.chit;
++
++import android.app.Notification;
++import android.app.NotificationChannel;
++import android.app.NotificationManager;
++import android.app.PendingIntent;
++import android.app.Service;
++import android.content.ComponentName;
++import android.content.Context;
++import android.content.Intent;
++import android.content.ServiceConnection;
++import android.content.SharedPreferences;
++import android.content.pm.ServiceInfo;
++import android.os.Build;
++import android.os.IBinder;
++import android.os.PowerManager;
++import android.util.Log;
++
++import org.json.JSONObject;
++import org.telegram.messenger.AndroidUtilities;
++import org.telegram.messenger.ApplicationLoader;
++import org.telegram.messenger.R;
++import org.telegram.messenger.Utilities;
++import org.telegram.tgnet.ConnectionsManager;
++import org.telegram.ui.LaunchActivity;
++import org.torproject.jni.TorService;
++
++import java.io.File;
++import java.io.FileOutputStream;
++import java.io.OutputStreamWriter;
++import java.io.Writer;
++import java.nio.charset.StandardCharsets;
++import java.nio.file.Files;
++import java.util.regex.Matcher;
++import java.util.regex.Pattern;
++
++public class ChitService extends Service implements Node.Events {
++    private static final int LOCAL_PORT = 17621;   // Chit Tor memakai 17620; keduanya boleh terpasang bersamaan
++    private static final int NOTE_ID = 17621;
++
++    static volatile Node node;
++    static volatile boolean ready;
++    static volatile String torStatus = "Memulai Tor…";
++
++    /** Layar "Kontak baru" yang sedang terbuka; dipanggil di utas antarmuka. */
++    interface Listener {
++        void onTorStatus();
++        void onNotice(String text);
++        void onConnected(long userId, boolean fresh);
++    }
++
++    static Listener listener;
++
++    private volatile TorService tor;
++    private volatile boolean stopped;
++    private boolean bound;
++    private PowerManager.WakeLock wake;
++
++    private final ServiceConnection conn = new ServiceConnection() {
++        @Override
++        public void onServiceConnected(ComponentName n, IBinder b) {
++            tor = ((TorService.LocalBinder) b).getService();
++        }
++
++        @Override
++        public void onServiceDisconnected(ComponentName n) {
++            tor = null;
++        }
++    };
++
++    /** Dipanggil saat layar aplikasi tampil. Bukan startForegroundService: tenggat 5 detiknya bisa terlewat di HP lambat. */
++    public static void start(Context c) {
++        if (node != null) return;
++        try {
++            c.startService(new Intent(c, ChitService.class));
++        } catch (Exception e) {
++            Log.w("ChitService", "belum bisa mulai", e);
++        }
++    }
++
++    @Override
++    public void onCreate() {
++        super.onCreate();
++        NotificationManager nm = getSystemService(NotificationManager.class);
++        nm.createNotificationChannel(new NotificationChannel("chit_tor", "Koneksi Tor", NotificationManager.IMPORTANCE_LOW));
++        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, LaunchActivity.class), PendingIntent.FLAG_IMMUTABLE);
++        Notification n = new Notification.Builder(this, "chit_tor").setSmallIcon(R.drawable.notification).setContentTitle("Chit")
++                .setContentText("Aktif lewat Tor").setContentIntent(open).setOngoing(true).build();
++        try {
++            if (Build.VERSION.SDK_INT >= 34) startForeground(NOTE_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
++            else startForeground(NOTE_ID, n);
++        } catch (IllegalStateException e) {   // aplikasi keburu ke latar; dimulai lagi saat dibuka
++            stopSelf();
++            return;
++        }
++        ApplicationLoader.postInitApplication();   // layanan bisa dihidupkan sistem tanpa layar aplikasi
++        wake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "chit:tor");
++        wake.acquire();
++
++        final SharedPreferences sp = getSharedPreferences("chit_node", MODE_PRIVATE);
++        Node x = new Node(new Node.Store() {
++            public String load() {
++                return sp.getString("db", "{}");
++            }
++
++            public void save(String s) {
++                sp.edit().putString("db", s).apply();
++            }
++        }, this);
++        node = x;
++        ChitServer.get(0).profile();
++        try {
++            x.listen(LOCAL_PORT);
++            File test = new File(getFilesDir(), "chit-test");   // uji otomatis: "portSocks alamat.onion" menggantikan Tor
++            if (test.exists()) {
++                String[] p = new String(Files.readAllBytes(test.toPath()), StandardCharsets.US_ASCII).trim().split(" ");
++                x.setTor(Integer.parseInt(p[0]), p[1]);
++                setReady();
++                return;
++            }
++            try (Writer w = new OutputStreamWriter(new FileOutputStream(TorService.getTorrc(this)), StandardCharsets.US_ASCII)) {
++                w.write("HiddenServiceDir " + new File(getFilesDir(), "hs").getAbsolutePath() + "\n");
++                w.write("HiddenServicePort 80 127.0.0.1:" + LOCAL_PORT + "\n");
++            }
++            bound = bindService(new Intent(this, TorService.class), conn, BIND_AUTO_CREATE);
++            Thread t = new Thread(this::watchTor, "ChitTorWatch");
++            t.setDaemon(true);
++            t.start();
++        } catch (Exception e) {
++            setStatus("Gagal memulai Tor: " + e.getMessage());
++        }
++    }
++
++    private void watchTor() {
++        Pattern progress = Pattern.compile("PROGRESS=(\\d+)");
++        File host = new File(getFilesDir(), "hs/hostname");
++        while (!stopped) {
++            try {
++                Thread.sleep(1500);
++                TorService t = tor;
++                String phase = t == null ? null : t.getInfo("status/bootstrap-phase");
++                if (phase == null) continue;
++                Matcher m = progress.matcher(phase);
++                int pct = m.find() ? Integer.parseInt(m.group(1)) : 0;
++                if (pct >= 100 && t.getSocksPort() > 0 && host.exists()) {
++                    node.setTor(t.getSocksPort(), new String(Files.readAllBytes(host.toPath()), StandardCharsets.US_ASCII).trim());
++                    setReady();
++                    return;
++                }
++                setStatus("Tor menyambung " + pct + "%");
++            } catch (InterruptedException e) {
++                return;
++            } catch (Exception e) {
++                setStatus("Tor bermasalah: " + e.getMessage());
++            }
++        }
++    }
++
++    private void setReady() {
++        ready = true;
++        setStatus("Tor tersambung");
++        ConnectionsManager.onConnectionStateChanged(ConnectionsManager.ConnectionStateConnected, 0);
++    }
++
++    private void setStatus(String s) {
++        torStatus = s;
++        AndroidUtilities.runOnUIThread(() -> {
++            if (listener != null) listener.onTorStatus();
++        });
++    }
++
++    @Override
++    public int onStartCommand(Intent i, int flags, int id) {
++        return START_STICKY;
++    }
++
++    @Override
++    public IBinder onBind(Intent i) {
++        return null;
++    }
++
++    @Override
++    public void onDestroy() {
++        stopped = true;
++        ready = false;
++        torStatus = "Memulai Tor…";
++        if (bound) unbindService(conn);
++        Node x = node;
++        node = null;
++        if (x != null) x.stop();
++        if (wake != null && wake.isHeld()) wake.release();
++        super.onDestroy();
++    }
++
++    /* Node memanggil ini sambil memegang kuncinya; pekerjaan dipindah ke stageQueue supaya tidak saling menunggu
++       dan urutan pesan terjaga. */
++
++    @Override
++    public void status(String pid, String name, boolean online) {
++        Utilities.stageQueue.postRunnable(() -> ChitServer.get(0).onStatus(pid, name, online));
++    }
++
++    @Override
++    public void data(String pid, JSONObject d) {
++        Utilities.stageQueue.postRunnable(() -> ChitServer.get(0).onFrame(pid, d));
++    }
++
++    @Override
++    public void notice(String text) {
++        AndroidUtilities.runOnUIThread(() -> {
++            if (listener != null) listener.onNotice(text);
++        });
++    }
++}
+diff --git a/TMessagesProj/src/main/java/org/telegram/chit/PathObserver.java b/TMessagesProj/src/main/java/org/telegram/chit/PathObserver.java
+new file mode 100644
+index 0000000..1ed1d7d
+--- /dev/null
++++ b/TMessagesProj/src/main/java/org/telegram/chit/PathObserver.java
+@@ -0,0 +1,19 @@
++/*
++ * Chit: FileObserver(File) baru ada di Android 10, sedangkan pustaka Tor memakainya. prepare-tor.py mengarahkan
++ * kelas induknya ke sini supaya Tor juga berjalan di Android 8 dan 9. GPL-2.0-or-later.
++ */
++package org.telegram.chit;
++
++import android.os.FileObserver;
++
++import java.io.File;
++
++public abstract class PathObserver extends FileObserver {
++    public PathObserver(File f) {
++        super(f.getPath());
++    }
++
++    public PathObserver(File f, int mask) {
++        super(f.getPath(), mask);
 +    }
 +}
 diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java b/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
@@ -818,10 +1677,44 @@ index 41ce86e..4565b1d 100644
          builder.withValue(ContactsContract.Data.DATA1, user.id);
          builder.withValue(ContactsContract.Data.DATA2, "Telegram Video Call");
          builder.withValue(ContactsContract.Data.DATA3, LocaleController.formatString("ContactShortcutVideoCall", R.string.ContactShortcutVideoCall, phoneOrName));
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
+index 7c46423..f40427f 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java
+@@ -12054,6 +12054,10 @@ public class MessageObject {
+     }
+ 
+     public static boolean canEditMessage(int currentAccount, TLRPC.Message message, TLRPC.Chat chat, boolean scheduled) {
++        // Chit: pesan yang sudah sampai di HP lawan tidak bisa diubah
++        if (message != null && message.dialog_id != UserConfig.getInstance(currentAccount).getClientUserId() && !org.telegram.chit.ChitServer.isPending(message.id)) {
++            return false;
++        }
+         if (scheduled && message.date < ConnectionsManager.getInstance(currentAccount).getCurrentTime() - 60) {
+             return false;
+         }
 diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
-index 5e8a3a7..3509ff6 100644
+index 5e8a3a7..89abce3 100644
 --- a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
 +++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
+@@ -1645,15 +1645,15 @@ public class MessagesController extends BaseController implements NotificationCe
+         updateCheckDelay = mainPreferences.getInt("updateCheckDelay", 24 * 60 * 60);
+         maxFolderPinnedDialogsCountDefault = mainPreferences.getInt("maxFolderPinnedDialogsCountDefault", 100);
+         maxFolderPinnedDialogsCountPremium = mainPreferences.getInt("maxFolderPinnedDialogsCountPremium", 100);
+-        maxMessageLength = mainPreferences.getInt("maxMessageLength", 4096);
++        maxMessageLength = 4000; // Chit: batas yang sama dengan Chit Tor
+         maxCaptionLength = mainPreferences.getInt("maxCaptionLength", 1024);
+         mapProvider = mainPreferences.getInt("mapProvider", 0);
+         availableMapProviders = mainPreferences.getInt("availableMapProviders", 3);
+         mapKey = mainPreferences.getString("pk", null);
+         installReferer = mainPreferences.getString("installReferer", null);
+         revokeTimeLimit = mainPreferences.getInt("revokeTimeLimit", 2147483647);
+-        revokeTimePmLimit = mainPreferences.getInt("revokeTimePmLimit", 2147483647);
+-        canRevokePmInbox = mainPreferences.getBoolean("canRevokePmInbox", canRevokePmInbox);
++        revokeTimePmLimit = 0; // Chit: menghapus hanya di HP ini
++        canRevokePmInbox = false;
+         preloadFeaturedStickers = mainPreferences.getBoolean("preloadFeaturedStickers", false);
+         promoDialogId = mainPreferences.getLong("proxy_dialog", 0);
+         nextPromoInfoCheckTime = mainPreferences.getInt("nextPromoInfoCheckTime", 0);
 @@ -1671,7 +1671,7 @@ public class MessagesController extends BaseController implements NotificationCe
          dismissedSuggestions = mainPreferences.getStringSet("dismissedSuggestions", null);
          transcribeButtonPressed = mainPreferences.getInt("transcribeButtonPressed", 0);
@@ -1245,8 +2138,103 @@ index 56b762c..25582af 100644
                  });
          });
      }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageTransitionParams.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageTransitionParams.java
+index c06184f..78980f0 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageTransitionParams.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageTransitionParams.java
+@@ -1023,7 +1023,7 @@ public class ChatMessageTransitionParams {
+             boolean drawClock = false;
+             boolean drawError = false;
+ 
+-            if (cell.currentMessageObject.isSending() || cell.currentMessageObject.isEditing()) {
++            if (cell.currentMessageObject.isSending() || cell.currentMessageObject.isEditing() || org.telegram.chit.ChitServer.isPending(cell.currentMessageObject.getId())) {
+                 drawCheck2 = false;
+                 drawClock = true;
+                 drawError = false;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
+index d651923..8e18a12 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
+@@ -2203,7 +2203,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
+                 }
+ 
+                 if (message.isOut() && draftMessage == null && showChecks && !(message.messageOwner.action instanceof TLRPC.TL_messageActionHistoryClear)) {
+-                    if (message.isSending()) {
++                    if (message.isSending() || org.telegram.chit.ChitServer.isPending(message.getId())) {
+                         drawCheck1 = false;
+                         drawCheck2 = false;
+                         drawClock = true;
+@@ -4467,6 +4467,10 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
+             }
+ 
+             if (currentDialogFolderId == 0) {
++                if (drawClock && message != null && message.getId() > 0 && !org.telegram.chit.ChitServer.isPending(message.getId())) {
++                    drawClock = false; // Chit: pesan tertunda baru saja sampai di HP lawan
++                    drawCheck2 = true;
++                }
+                 int currentStatus = (drawClock ? 1 : 0) + (drawCheck1 ? 2 : 0) + (drawCheck2 ? 4 : 0);
+                 if (lastStatusDrawableParams >= 0 && lastStatusDrawableParams != currentStatus && !statusDrawableAnimationInProgress) {
+                     createStatusDrawableAnimator(lastStatusDrawableParams, currentStatus);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ContactsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ContactsActivity.java
+index c973e29..a93dee3 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ContactsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ContactsActivity.java
+@@ -552,7 +552,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
+                                 AccountFrozenAlert.show(currentAccount);
+                                 return;
+                             }
+-                            presentFragment(new InviteContactsActivity());
++                            presentFragment(new org.telegram.chit.ChitPairActivity());
+                         } else if (row == 1) {
+                             presentFragment(new CallLogActivity());
+                         }
+@@ -768,7 +768,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
+                     AccountFrozenAlert.show(currentAccount);
+                     return;
+                 }
+-                new NewContactBottomSheet(ContactsActivity.this, getContext()).show();
++                presentFragment(new org.telegram.chit.ChitPairActivity());
+             });
+ 
+             floatingButton.setAnimation(R.raw.write_contacts_fab_icon, 44);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+index c986ae7..be37938 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+@@ -4666,6 +4666,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
+         floatingButtonStories.setImageResource(R.drawable.outline_fab_story_24);
+         floatingButtonStories.setOnClickListener(v -> openStoriesRecorder());
+         contentView.addView(floatingButtonStories, FragmentFloatingButton.createSubButtonLayoutParams());
++        floatingButtonStories.setButtonVisible(false, false); // Chit: cerita belum didukung
+ 
+         floatingButton3 = new FragmentFloatingButton(context, resourceProvider);
+         contentView.addView(floatingButton3, FragmentFloatingButton.createDefaultLayoutParams());
+@@ -4688,12 +4689,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
+                     AccountFrozenAlert.show(currentAccount);
+                     return;
+                 }
+-                openWriteContacts();
++                presentFragment(new org.telegram.chit.ChitPairActivity());
+             }
+         });
+ 
+         if (!isArchive() && initialDialogsType == DIALOGS_TYPE_DEFAULT) {
+-            if (MessagesController.getInstance(currentAccount).getMainSettings().getBoolean("storyhint", true)) {
++            if (MessagesController.getInstance(currentAccount).getMainSettings().getBoolean("storyhint", false)) {
+                 storyHint = new HintView2(context, HintView2.DIRECTION_RIGHT)
+                         .setRounding(8)
+                         .setDuration(8_000)
+@@ -8867,7 +8868,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
+             floatingButton3.setButtonVisible(isVisible, animated);
+         }
+         if (floatingButtonStories != null) {
+-            floatingButtonStories.setButtonVisible(isVisible, animated);
++            floatingButtonStories.setButtonVisible(false, animated);
+         }
+     }
+ 
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
-index 52638cf..f64eb8d 100644
+index 52638cf..93f6400 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
 @@ -2925,9 +2925,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
@@ -1261,6 +2249,27 @@ index 52638cf..f64eb8d 100644
                                                  videoCallUser = true;
                                              }
                                          }
+@@ -7234,6 +7234,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
+     @Override
+     protected void onResume() {
+         super.onResume();
++        org.telegram.chit.ChitService.start(this);
+         WidgetMedia.onAppPaused(false);
+         isResumed = true;
+         PipCoordinator.getInstance().onActivityResume(this);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
+index ff1bbd6..a88f562 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
+@@ -484,7 +484,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
+         if (getContext() == null || getParentActivity() == null) return false;
+         final ItemOptions o = ItemOptions.makeOptions(this, anchor);
+         o.add(R.drawable.msg_contact_add, getString(R.string.NewContact), () -> {
+-            new NewContactBottomSheet(this, getContext()).show();
++            presentFragment(new org.telegram.chit.ChitPairActivity());
+         });
+         o.add(R.drawable.msg_calls, getString(R.string.VoipChatRecentCalls), () -> {
+             Bundle args = new Bundle();
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
 index 6c90195..7b422a3 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
@@ -2080,7 +3089,7 @@ index 8b87004..fcc5b20 100644
      <string name="English">الإنجليزية</string>
      <string name="LanguageNameInEnglish">Arabic</string>
 diff --git a/TMessagesProj/src/main/res/values-de/strings.xml b/TMessagesProj/src/main/res/values-de/strings.xml
-index 9054784..dc47909 100644
+index 9054784..501a49b 100644
 --- a/TMessagesProj/src/main/res/values-de/strings.xml
 +++ b/TMessagesProj/src/main/res/values-de/strings.xml
 @@ -1,7 +1,7 @@
@@ -2093,8 +3102,28 @@ index 9054784..dc47909 100644
      <string name="LanguageName">Deutsch</string>
      <string name="English">Englisch</string>
      <string name="LanguageNameInEnglish">German</string>
+@@ -180,8 +180,8 @@
+     <string name="NotificationGroupFew">%1$s hat %3$s an die Gruppe %2$s gesendet</string>
+     <string name="NotificationGroupAlbum">%1$s hat ein Album an die Gruppe %2$s gesendet</string>
+     <string name="NotificationGroupForwardedFew">%1$s hat %3$s an die Gruppe %2$s weitergeleitet</string>
+-    <string name="NotificationHiddenName">Telegram</string>
+-    <string name="NotificationHiddenChatName">Telegram</string>
++    <string name="NotificationHiddenName">Chit</string>
++    <string name="NotificationHiddenChatName">Chit</string>
+     <string name="NotificationHiddenChatUserName">Nutzer</string>
+     <string name="NotificationHiddenMessage">Neue Nachricht</string>
+     <string name="Reply">Antworten</string>
+@@ -245,7 +245,7 @@
+     <string name="NotificationActionPinnedGeoLiveUser">%1$s hat einen Live-Standort angeheftet</string>
+     <string name="NotificationActionPinnedGifUser">%1$s hat ein GIF angeheftet</string>
+     <string name="NotificationActionPinnedMusicUser">%1$s hat eine Audiodatei angeheftet</string>
+-    <string name="SecretChatName">Telegram</string>
++    <string name="SecretChatName">Chit</string>
+     <!--settings view-->
+     <string name="ResetNotificationsText">Einstellungen wurden zurückgesetzt</string>
+     <string name="ResetNotificationsAlertTitle">Benachrichtigungen zurücksetzen</string>
 diff --git a/TMessagesProj/src/main/res/values-es/strings.xml b/TMessagesProj/src/main/res/values-es/strings.xml
-index 4779808..af48b7f 100644
+index 4779808..1d6f9fa 100644
 --- a/TMessagesProj/src/main/res/values-es/strings.xml
 +++ b/TMessagesProj/src/main/res/values-es/strings.xml
 @@ -1,7 +1,7 @@
@@ -2107,8 +3136,37 @@ index 4779808..af48b7f 100644
      <string name="LanguageName">Español</string>
      <string name="English">Inglés</string>
      <string name="LanguageNameInEnglish">Spanish</string>
+@@ -180,8 +180,8 @@
+     <string name="NotificationGroupFew">%1$s envió %3$s al grupo %2$s</string>
+     <string name="NotificationGroupAlbum">%1$s envió un álbum al grupo %2$s</string>
+     <string name="NotificationGroupForwardedFew">%1$s reenvió %3$s al grupo %2$s</string>
+-    <string name="NotificationHiddenName">Telegram</string>
+-    <string name="NotificationHiddenChatName">Telegram</string>
++    <string name="NotificationHiddenName">Chit</string>
++    <string name="NotificationHiddenChatName">Chit</string>
+     <string name="NotificationHiddenChatUserName">Usuario</string>
+     <string name="NotificationHiddenMessage">Mensaje nuevo</string>
+     <string name="Reply">Responder</string>
+@@ -245,7 +245,7 @@
+     <string name="NotificationActionPinnedGeoLiveUser">%1$s fijó una ubicación en tiempo real</string>
+     <string name="NotificationActionPinnedGifUser">%1$s fijó un GIF</string>
+     <string name="NotificationActionPinnedMusicUser">%1$s fijó un audio</string>
+-    <string name="SecretChatName">Telegram</string>
++    <string name="SecretChatName">Chit</string>
+     <!--usernames-->
+     <string name="Username">Nombre de usuario</string>
+     <string name="UsernameAlso">también %1$s</string>
+@@ -1258,7 +1258,7 @@
+     <string name="PermissionDrawAboveOtherAppsTitle">Modo imagen en imagen</string>
+     <string name="PermissionDrawAboveOtherAppsGroupCallTitle">Superposición del videochat</string>
+     <!--Intro view-->
+-    <string name="Page1Title">Telegram</string>
++    <string name="Page1Title">Chit</string>
+     <string name="Page2Title">Rápido</string>
+     <string name="Page3Title">Gratuito</string>
+     <string name="Page4Title">Seguro</string>
 diff --git a/TMessagesProj/src/main/res/values-it/strings.xml b/TMessagesProj/src/main/res/values-it/strings.xml
-index 3e7688d..9402f4e 100644
+index 3e7688d..3b380bc 100644
 --- a/TMessagesProj/src/main/res/values-it/strings.xml
 +++ b/TMessagesProj/src/main/res/values-it/strings.xml
 @@ -1,7 +1,7 @@
@@ -2121,6 +3179,26 @@ index 3e7688d..9402f4e 100644
      <string name="LanguageName">Italiano</string>
      <string name="English">Inglese</string>
      <string name="LanguageNameInEnglish">Italian</string>
+@@ -216,8 +216,8 @@
+     <string name="NotificationGroupFew">%1$s ha inviato %3$s nel gruppo %2$s</string>
+     <string name="NotificationGroupAlbum">%1$s ha inviato un album nel gruppo %2$s</string>
+     <string name="NotificationGroupForwardedFew">%1$s ha inoltrato %3$s nel gruppo %2$s</string>
+-    <string name="NotificationHiddenName">Telegram</string>
+-    <string name="NotificationHiddenChatName">Telegram</string>
++    <string name="NotificationHiddenName">Chit</string>
++    <string name="NotificationHiddenChatName">Chit</string>
+     <string name="NotificationHiddenChatUserName">Utente</string>
+     <string name="NotificationHiddenMessage">Nuovo messaggio</string>
+     <string name="Reply">Rispondi</string>
+@@ -281,7 +281,7 @@
+     <string name="NotificationActionPinnedGeoLiveUser">%1$s ha fissato una posizione in tempo reale</string>
+     <string name="NotificationActionPinnedGifUser">%1$s ha fissato una GIF</string>
+     <string name="NotificationActionPinnedMusicUser">%1$s ha fissato un file audio</string>
+-    <string name="SecretChatName">Telegram</string>
++    <string name="SecretChatName">Chit</string>
+     <!--usernames-->
+     <string name="Username">Username</string>
+     <string name="UsernameAlso">e %1$s</string>
 diff --git a/TMessagesProj/src/main/res/values-ko/strings.xml b/TMessagesProj/src/main/res/values-ko/strings.xml
 index 6f75e2e..e17012c 100644
 --- a/TMessagesProj/src/main/res/values-ko/strings.xml
@@ -2136,7 +3214,7 @@ index 6f75e2e..e17012c 100644
      <string name="English">영어</string>
      <string name="LanguageNameInEnglish">한국어</string>
 diff --git a/TMessagesProj/src/main/res/values-nl/strings.xml b/TMessagesProj/src/main/res/values-nl/strings.xml
-index f3df87e..829c36f 100644
+index f3df87e..6a1bcb5 100644
 --- a/TMessagesProj/src/main/res/values-nl/strings.xml
 +++ b/TMessagesProj/src/main/res/values-nl/strings.xml
 @@ -1,7 +1,7 @@
@@ -2149,8 +3227,28 @@ index f3df87e..829c36f 100644
      <string name="LanguageName">Nederlands</string>
      <string name="English">Engels</string>
      <string name="LanguageNameInEnglish">Dutch</string>
+@@ -216,8 +216,8 @@
+     <string name="NotificationGroupFew">%1$s heeft %3$s naar de groep %2$s gestuurd</string>
+     <string name="NotificationGroupAlbum">%1$s heeft een album naar de groep %2$s gestuurd</string>
+     <string name="NotificationGroupForwardedFew">%1$s heeft %3$s naar de groep %2$s doorgestuurd</string>
+-    <string name="NotificationHiddenName">Telegram</string>
+-    <string name="NotificationHiddenChatName">Telegram</string>
++    <string name="NotificationHiddenName">Chit</string>
++    <string name="NotificationHiddenChatName">Chit</string>
+     <string name="NotificationHiddenChatUserName">Gebruiker</string>
+     <string name="NotificationHiddenMessage">Nieuw bericht</string>
+     <string name="Reply">Antwoorden</string>
+@@ -281,7 +281,7 @@
+     <string name="NotificationActionPinnedGeoLiveUser">\n%1$s zette een Live-locatie vast</string>
+     <string name="NotificationActionPinnedGifUser">\n%1$s zette een GIF vast</string>
+     <string name="NotificationActionPinnedMusicUser">\n%1$s zette een audiobestand vast</string>
+-    <string name="SecretChatName">Telegram</string>
++    <string name="SecretChatName">Chit</string>
+     <!--usernames-->
+     <string name="Username">Gebruikersnaam</string>
+     <string name="UsernameAlso">ook %1$s</string>
 diff --git a/TMessagesProj/src/main/res/values-pt-rBR/strings.xml b/TMessagesProj/src/main/res/values-pt-rBR/strings.xml
-index 03d0ba3..9b1c66e 100644
+index 03d0ba3..d0ee46e 100644
 --- a/TMessagesProj/src/main/res/values-pt-rBR/strings.xml
 +++ b/TMessagesProj/src/main/res/values-pt-rBR/strings.xml
 @@ -1,7 +1,7 @@
@@ -2163,8 +3261,37 @@ index 03d0ba3..9b1c66e 100644
      <string name="LanguageName">Português (Brasil)</string>
      <string name="English">Inglês</string>
      <string name="LanguageNameInEnglish">Portuguese (Brazil)</string>
+@@ -180,8 +180,8 @@
+     <string name="NotificationGroupFew">%1$s enviou %3$s ao grupo %2$s</string>
+     <string name="NotificationGroupAlbum">%1$s enviou um álbum para o grupo %2$s</string>
+     <string name="NotificationGroupForwardedFew">%1$s encaminhou %3$s ao grupo %2$s</string>
+-    <string name="NotificationHiddenName">Telegram</string>
+-    <string name="NotificationHiddenChatName">Telegram</string>
++    <string name="NotificationHiddenName">Chit</string>
++    <string name="NotificationHiddenChatName">Chit</string>
+     <string name="NotificationHiddenChatUserName">Usuário</string>
+     <string name="NotificationHiddenMessage">Nova mensagem</string>
+     <string name="Reply">Responder</string>
+@@ -245,7 +245,7 @@
+     <string name="NotificationActionPinnedGeoLiveUser">%1$s fixou uma localização ao vivo</string>
+     <string name="NotificationActionPinnedGifUser">%1$s fixou um GIF</string>
+     <string name="NotificationActionPinnedMusicUser">%1$s fixou um arquivo de áudio</string>
+-    <string name="SecretChatName">Telegram</string>
++    <string name="SecretChatName">Chit</string>
+     <!--contacts view-->
+     <string name="SelectContact">Selecione um Contato</string>
+     <string name="ShareContactTitle">Compartilhar Contato</string>
+@@ -1192,7 +1192,7 @@
+     <string name="PermissionDrawAboveOtherAppsTitle">Picture-in-Picture</string>
+     <string name="PermissionDrawAboveOtherAppsGroupCallTitle">Chat de vídeo flutuante</string>
+     <!--Intro view-->
+-    <string name="Page1Title">Telegram</string>
++    <string name="Page1Title">Chit</string>
+     <string name="Page2Title">Rápido</string>
+     <string name="Page3Title">Gratuito</string>
+     <string name="Page4Title">Seguro</string>
 diff --git a/TMessagesProj/src/main/res/values-ru/strings.xml b/TMessagesProj/src/main/res/values-ru/strings.xml
-index 24c5629..c151cf1 100644
+index 24c5629..8fd0d56 100644
 --- a/TMessagesProj/src/main/res/values-ru/strings.xml
 +++ b/TMessagesProj/src/main/res/values-ru/strings.xml
 @@ -1,7 +1,7 @@
@@ -2177,8 +3304,17 @@ index 24c5629..c151cf1 100644
      <string name="LanguageName">Русский</string>
      <string name="English">Английский</string>
      <string name="LanguageNameInEnglish">Russian</string>
+@@ -209,7 +209,7 @@
+     <string name="CheckYourNewEmailSubtitle">Введите код, который пришёл на указанный Вами адрес %1$s.</string>
+     <string name="LoginOrSingInWithGoogle">или</string>
+     <!--Intro view-->
+-    <string name="Page1Title">Telegram</string>
++    <string name="Page1Title">Chit</string>
+     <string name="Page2Title">Быстрый</string>
+     <string name="Page3Title">Бесплатный</string>
+     <string name="Page4Title">Безопасный</string>
 diff --git a/TMessagesProj/src/main/res/values-uk/strings.xml b/TMessagesProj/src/main/res/values-uk/strings.xml
-index d468344..7e1d9f2 100644
+index d468344..3c12d46 100644
 --- a/TMessagesProj/src/main/res/values-uk/strings.xml
 +++ b/TMessagesProj/src/main/res/values-uk/strings.xml
 @@ -1,7 +1,7 @@
@@ -2191,8 +3327,17 @@ index d468344..7e1d9f2 100644
      <string name="LanguageName">Українська</string>
      <string name="English">Англійська</string>
      <string name="LanguageNameInEnglish">Ukrainian</string>
+@@ -222,7 +222,7 @@
+     <string name="CheckYourNewEmailSubtitle">Введіть код, який ми щойно надіслали на вашу нову е-пошту %1$s.</string>
+     <string name="LoginOrSingInWithGoogle">або</string>
+     <!--Intro view-->
+-    <string name="Page1Title">Telegram</string>
++    <string name="Page1Title">Chit</string>
+     <string name="Page2Title">Швидкий</string>
+     <string name="Page3Title">Безплатний</string>
+     <string name="Page4Title">Захищений</string>
 diff --git a/TMessagesProj/src/main/res/values/strings.xml b/TMessagesProj/src/main/res/values/strings.xml
-index da8c1b7..c46b99a 100644
+index da8c1b7..461deb3 100644
 --- a/TMessagesProj/src/main/res/values/strings.xml
 +++ b/TMessagesProj/src/main/res/values/strings.xml
 @@ -1,7 +1,7 @@
@@ -2205,6 +3350,44 @@ index da8c1b7..c46b99a 100644
      <string name="LanguageName">English</string>
      <string name="English">English</string>
      <string name="LanguageNameInEnglish">English</string>
+@@ -173,7 +173,7 @@
+     <string name="NoResultFoundFor">No results found for \"%s\".</string>
+     <string name="NoResultFoundForTag">No results found for %s</string>
+     <string name="NoResultFoundFor2">There were no results for \"%s\".\nTry a new search.</string>
+-    <string name="NoChats">Welcome to Telegram</string>
++    <string name="NoChats">Welcome to Chit</string>
+     <string name="RecentlyViewed">Recently viewed</string>
+     <string name="RecentlyViewedHide">HIDE</string>
+     <string name="NoChatsHelp">Start messaging by tapping the pencil button in the bottom right corner.</string>
+@@ -1820,8 +1820,8 @@
+     <string name="NotificationGroupFew">%1$s sent %3$s to the group %2$s</string>
+     <string name="NotificationGroupAlbum">%1$s sent an album to the group %2$s</string>
+     <string name="NotificationGroupForwardedFew">%1$s forwarded %3$s to the group %2$s</string>
+-    <string name="NotificationHiddenName">Telegram</string>
+-    <string name="NotificationHiddenChatName">Telegram</string>
++    <string name="NotificationHiddenName">Chit</string>
++    <string name="NotificationHiddenChatName">Chit</string>
+     <string name="NotificationHiddenChatUserName">User</string>
+     <string name="NotificationHiddenMessage">New message</string>
+     <string name="Reply">Reply</string>
+@@ -1891,7 +1891,7 @@
+     <string name="NotificationActionMissedCallConference">You missed a call from %1$s</string>
+     <string name="NotificationActionMissedCallConferenceOther_one">You missed a call from %2$s and %1$d other</string>
+     <string name="NotificationActionMissedCallConferenceOther_other">You missed a call from %2$s and %1$d others</string>
+-    <string name="SecretChatName">Telegram</string>
++    <string name="SecretChatName">Chit</string>
+     <!--contacts view-->
+     <string name="SelectContact">Select Contact</string>
+     <string name="ShareContactTitle">Share Contact</string>
+@@ -4223,7 +4223,7 @@
+     <string name="ViewMessageStatistic">Message Statistic</string>
+     <string name="ViewMessage">Open Message</string>
+     <!--Intro view-->
+-    <string name="Page1Title">Telegram</string>
++    <string name="Page1Title">Chit</string>
+     <string name="Page2Title">Fast</string>
+     <string name="Page3Title">Free</string>
+     <string name="Page4Title">Secure</string>
 diff --git a/TMessagesProj/src/main/res/xml/auth.xml b/TMessagesProj/src/main/res/xml/auth.xml
 index 4dc99f2..22b0224 100644
 --- a/TMessagesProj/src/main/res/xml/auth.xml
@@ -2268,10 +3451,18 @@ index 9e9962e..029790c 100644
 +    android:accountType="app.chit.android"/>
 \ No newline at end of file
 diff --git a/TMessagesProj_AppStandalone/build.gradle b/TMessagesProj_AppStandalone/build.gradle
-index 1d54701..2cc7589 100644
+index 1d54701..88c7fd9 100644
 --- a/TMessagesProj_AppStandalone/build.gradle
 +++ b/TMessagesProj_AppStandalone/build.gradle
-@@ -48,17 +48,17 @@ android {
+@@ -21,6 +21,7 @@ dependencies {
+     implementation 'androidx.core:core:1.16.0'
+     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
+     implementation files('../TMessagesProj/libs/libgsaverification-client.aar')
++    implementation files('../TMessagesProj/libs/chit-tor.aar')
+ }
+ 
+ android {
+@@ -48,17 +49,17 @@ android {
  
      signingConfigs {
          debug {
@@ -2297,15 +3488,20 @@ index 1d54701..2cc7589 100644
          }
      }
  
-@@ -73,7 +73,6 @@ android {
-             debuggable true
-             jniDebuggable true
+@@ -70,10 +71,9 @@ android {
+ 
+     buildTypes {
+         debug {
+-            debuggable true
+-            jniDebuggable true
++            debuggable false
++            jniDebuggable false
              signingConfig signingConfigs.debug
 -            applicationIdSuffix ".web"
              minifyEnabled false
              multiDexEnabled true
              proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), '../TMessagesProj/proguard-rules.pro'
-@@ -84,7 +83,6 @@ android {
+@@ -84,7 +84,6 @@ android {
              debuggable false
              jniDebuggable false
              signingConfig signingConfigs.release
@@ -2313,22 +3509,23 @@ index 1d54701..2cc7589 100644
              minifyEnabled true
              shrinkResources true
              multiDexEnabled true
-@@ -113,12 +111,12 @@ android {
+@@ -113,12 +112,12 @@ android {
          }
      }
  
 -    defaultConfig.versionCode = Integer.parseInt(APP_VERSION_CODE)
-+    defaultConfig.versionCode = 1
++    defaultConfig.versionCode = 2
  
      defaultConfig {
-         minSdk 23
+-        minSdk 23
++        minSdk 26
          targetSdk 36
 -        versionName APP_VERSION_NAME
-+        versionName "0.1-uji"
++        versionName "0.2-uji"
          ndkVersion "27.2.12479018"
  
          multiDexEnabled true
-@@ -149,4 +147,3 @@ telegramApp {
+@@ -149,4 +148,3 @@ telegramApp {
      apkName = "app.apk"
  }
  
